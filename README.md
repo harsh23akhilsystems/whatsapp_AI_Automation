@@ -51,7 +51,11 @@ Terminal alternative: `python -m tests.agents.chat --phone 919900000001`
 ## 2. Tests
 
 ```bash
-pytest                                   # 98 unit/integration tests, zero network calls
+pytest                                   # ~195 unit/integration tests + load test, zero network calls
+pytest tests/unit/test_understanding.py -s   # prints understanding accuracy (184 labelled messages)
+LOAD_FAKE_AI_S=0.4,1.2 pytest tests/load -s  # 100 users x 3 messages: ACK and reply p50/p95
+python -m tests.tools.explain_routing "mera ldl kitna hai"   # how a message is understood (no AI)
+ruff check app tests && mypy             # lint + types (config in pyproject.toml)
 python -m tests.agents.run_agents        # the 20 simulated-patient agents + LLM judge (needs Anthropic key)
 python -m tests.agents.run_agents --persona 7 --repeat 3
 python -m tests.agents.run_agents --offline   # harness plumbing smoke test, no Claude calls
@@ -178,15 +182,30 @@ docker compose up --build
 ## 8. Project layout
 
 ```
-app/        main.py config.py db.py models.py delivery.py conversation.py retention.py
-  routes/   ingest.py webhook.py admin.py simulator.py
-  whatsapp/ client.py (modes + budget) templates.py sim_payloads.py
-  reports/  extract.py (pdfplumber + Claude normalisation + rule-based fallback)
-  ai/       answer.py guardrails.py memory.py llm.py
-prompts/    assistant_v1.txt normalise_v1.txt
-tests/unit/ pytest suite        tests/agents/ personas.yaml run_agents.py judge.py chat.py
-scripts/    make_sample_pdfs.py ingest_folder.py dry_run_check.py live_demo_plan.md
+app/
+  routes/        webhook.py (verify, claim, enqueue, 200) ingest.py admin.py simulator.py
+  infra/         queue.py (per-user mailbox, debounce, concurrency) idempotency.py timing.py (trace + stage ms)
+                 breaker.py (LLM circuit breaker) http.py (shared HTTP pool) executors.py
+  workers/       turn_worker.py: mark read + typing, load, understand, answer (in parallel), send in order
+  domain/        models.py: Question, Understanding, Reply, TurnContext
+  understanding/ normalizer -> alias -> fuzzy (rapidfuzz) -> semantic (local) -> LLM fallback; intents.py;
+                 understanding_service.py (multi-question split, burst merge, follow-ups via focus)
+  handlers/      one file per intent + registry.py (@register); common.py; _llm.py (grounded AI + guardrails)
+  composer/      formatter.py: merge a turn's answers (one set of buttons / one list)
+  knowledge/     tests_kb.yaml (aliases, groups, causes, doctor, retest, fasting, tips: PATHOLOGIST REVIEW)
+  reports/       extraction pipeline, catalog.py (status/severity/counts), report_repository.py (cache)
+  whatsapp/      client.py (mock / dry_run / live) templates.py
+  ai/            answer.py (orchestrator) guardrails.py replies.py llm.py memory.py postprocess.py
+prompts/  tests/unit  tests/load  tests/tools  tests/agents  scripts/
 ```
+
+**Adding an intent:** create `app/handlers/<name>.py` with a class that sets `name`, `cues` (any language)
+and `priority`, implements `handle(ctx, question) -> Reply`, and is decorated with `@register`. Add a few
+labelled examples to `tests/unit/test_understanding.py`. Nothing else changes.
+
+**Speed knobs:** `DEBOUNCE_MS`, `MAX_DEBOUNCE_MS`, `WORKER_CONCURRENCY`, `ANSWER_MAX_TOKENS`,
+`ANSWER_TIMEOUT_S` (see `.env.example`). Every turn logs one JSON line `turn {...}` with a trace id,
+`queue_wait_ms`, `load_ms`, `answer_ms`, `total_ms` and `reply_ms` per message (phone masked).
 
 See [DECISIONS.md](DECISIONS.md) for the defaults and trade-offs.
 
