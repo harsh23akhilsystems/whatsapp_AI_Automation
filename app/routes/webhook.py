@@ -50,7 +50,7 @@ async def receive(request: Request):
     try:
         payload = json.loads(body or b"{}")
     except json.JSONDecodeError:
-        raise HTTPException(400, "invalid JSON")
+        raise HTTPException(400, "invalid JSON") from None
     # claim + enqueue only (milliseconds); the turn worker answers. Meta retries if we are slow.
     phones = await process_payload(payload)
     if settings.queue_inline:  # tests / simulator: wait for the answer before returning

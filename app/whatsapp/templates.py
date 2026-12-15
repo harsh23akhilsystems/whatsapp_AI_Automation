@@ -97,7 +97,7 @@ def interactive_view(payload: dict | None) -> dict:
 
 
 def read_receipt_payload(message_id: str, typing: bool = False) -> dict:
-    p = {"messaging_product": "whatsapp", "status": "read", "message_id": message_id}
+    p: dict = {"messaging_product": "whatsapp", "status": "read", "message_id": message_id}
     if typing:  # shows "typing..." until our reply arrives (or ~25 s)
         p["typing_indicator"] = {"type": "text"}
     return p

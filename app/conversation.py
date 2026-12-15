@@ -4,15 +4,14 @@ from __future__ import annotations
 import asyncio
 import logging
 
-
+from app import db
 from app.ai import memory
 from app.ai.answer import answer_message
 from app.config import settings
-from app import db
 from app.db import utcnow
-from app.utils import is_valid_phone, mask_phone, record_error
 from app.infra.executors import run_webhook_io
 from app.infra.idempotency import MongoIdempotencyStore
+from app.utils import is_valid_phone, mask_phone, record_error
 from app.whatsapp.client import apply_status_update, get_client
 
 log = logging.getLogger("labbot.conversation")

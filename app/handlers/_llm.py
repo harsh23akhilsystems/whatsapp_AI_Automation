@@ -13,9 +13,8 @@ import logging
 from app.ai import answer as A
 from app.ai import escalation as E
 from app.ai import guardrails as G
-from app.ai import memory
+from app.ai import memory, schemas
 from app.ai import postprocess as P
-from app.ai import schemas
 from app.ai.llm import LLMError, get_llm
 from app.config import settings
 from app.domain.models import Reply, TurnContext

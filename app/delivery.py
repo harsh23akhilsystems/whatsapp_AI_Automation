@@ -11,8 +11,8 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
-from app.config import settings
 from app import db
+from app.config import settings
 from app.whatsapp.client import get_client
 
 

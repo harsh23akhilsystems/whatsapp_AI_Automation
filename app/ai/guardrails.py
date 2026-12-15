@@ -140,7 +140,7 @@ _HINGLISH_WORDS = {"hai", "kya", "mera", "meri", "mere", "thik", "theek", "nahi"
                    "zyada", "jyada", "kam", "thoda", "bahut", "karein", "kariye", "karo", "lekin", "yeh", "ye",
                    "woh", "hoti", "hota", "liye", "sakte", "sakta", "rakhein", "apne", "apna", "lagta", "matlab",
                    "sabhi", "upar", "neeche", "kripya", "ghabraiye", "dikhayein", "jaldi", "batayenge", "jab", "tak",
-                   "baat", "karein", "seedha", "jawab", "nahin", "milein", "aapse", "hoga", "chinta", "kijiye"}
+                   "baat", "seedha", "jawab", "milein", "aapse", "chinta", "kijiye"}
 
 
 _ENGLISH_MARKERS = {"what", "why", "how", "is", "are", "my", "me", "i", "the", "this", "that", "does", "do", "can",

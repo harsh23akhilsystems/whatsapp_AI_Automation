@@ -12,12 +12,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
-from app.config import settings
 from app import db
+from app.config import settings
 from app.routes.webhook import sign
 from app.utils import is_valid_phone
-from app.whatsapp.templates import interactive_view
 from app.whatsapp.sim_payloads import inbound_message
+from app.whatsapp.templates import interactive_view
 
 router = APIRouter(prefix="/simulator")
 

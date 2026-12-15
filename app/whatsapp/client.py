@@ -16,14 +16,12 @@ import uuid
 from dataclasses import dataclass
 
 import httpx
-
-from app.infra.http import shared_client
-
-from app.config import settings
 from pymongo import ReturnDocument
 
 from app import db
+from app.config import settings
 from app.db import utcnow
+from app.infra.http import shared_client
 from app.utils import mask_phone, record_error
 from app.whatsapp import templates as T
 
@@ -50,7 +48,8 @@ def _ensure_budget_row() -> None:
 
 def budget_used() -> int:
     _ensure_budget_row()
-    return int(db.col("counters").find_one({"_id": db.BUDGET_ID})["used"])
+    row = db.col("counters").find_one({"_id": db.BUDGET_ID})
+    return int(row["used"]) if row else 0
 
 
 def budget_remaining() -> int:
@@ -110,7 +109,7 @@ class WhatsAppClient:
             upd["mode"] = mode
         row = db.col("outbox").find_one_and_update({"_id": outbox_id}, {"$set": upd},
                                                    return_document=ReturnDocument.AFTER)
-        return SendResult(outbox_id, status, row["mode"], wa_id, error)
+        return SendResult(outbox_id, status, (row or {}).get("mode", mode or ""), wa_id, error)
 
     # -- core
     async def _dispatch(self, phone: str, kind: str, payload: dict, text_: str,

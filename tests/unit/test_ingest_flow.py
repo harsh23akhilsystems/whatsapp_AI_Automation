@@ -1,11 +1,9 @@
 """End-to-end: ingest -> template + pending PDF -> patient replies -> PDF + answer."""
 from datetime import timedelta
 
-
 from app import db
 from app.db import utcnow
-from tests.conftest import docs
-from tests.conftest import FIXTURES
+from tests.conftest import FIXTURES, docs
 
 H = {"X-API-Key": "lab-key"}
 P = "919900000031"

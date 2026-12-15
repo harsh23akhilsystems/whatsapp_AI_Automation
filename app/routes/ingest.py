@@ -9,12 +9,12 @@ import secrets
 import uuid
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Request
 from bson.binary import Binary
+from fastapi import APIRouter, Header, HTTPException, Request
 from pymongo.errors import DuplicateKeyError
 
-from app.config import settings
 from app import db
+from app.config import settings
 from app.db import utcnow
 from app.flow import deliver_on_ready
 from app.reports import pipeline
@@ -81,7 +81,7 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         try:
             data = await request.json()
         except Exception:
-            raise HTTPException(422, "body must be JSON or multipart/form-data")
+            raise HTTPException(422, "body must be JSON or multipart/form-data") from None
 
     phone = normalize_phone(str(data.get("phone", "")))
     if not is_valid_phone(phone):
@@ -101,7 +101,7 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         test_names = ", ".join(map(str, test_names))
 
     if db.col("reports").find_one({"report_id": report_id}, {"_id": 1}):
-        raise HTTPException(409, f"report_id {report_id} already ingested")
+        raise HTTPException(409, f"report_id {report_id} already ingested") from None
 
     if pdf_bytes is None and data.get("pdf_url"):
         pdf_bytes = await _download_pdf(str(data["pdf_url"]))
@@ -116,7 +116,7 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         try:
             pages = await asyncio.to_thread(pipeline.analyse_pdf, pdf_bytes)
         except pipeline.PdfUnreadable:
-            raise HTTPException(422, "the PDF is damaged or protected and could not be opened")
+            raise HTTPException(422, "the PDF is damaged or protected and could not be opened") from None
         sha = pipeline.pdf_hash(pdf_bytes)
         same = db.col("reports").find_one({"phone": phone, "pdf_sha256": sha},
                                           {"report_id": 1, "extraction.status": 1, "parse_status": 1})
@@ -162,7 +162,7 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
                               "extraction": extraction,
                               **{k: v or None for k, v in doctor.items()}})
     except DuplicateKeyError:  # same report_id sent twice at the same moment
-        raise HTTPException(409, f"report_id {report_id} already ingested")
+        raise HTTPException(409, f"report_id {report_id} already ingested") from None
 
     if background:  # the patient hears nothing until the report is ready (pipeline calls deliver_on_ready)
         pipeline.schedule(report_id)

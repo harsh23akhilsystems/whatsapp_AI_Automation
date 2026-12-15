@@ -17,7 +17,9 @@ class WhichDoctor(IntentHandler):
 
     async def handle(self, ctx: TurnContext, q: Question) -> Reply:
         tests = c.tests_of(ctx, q.tests) or [t for t in ctx.tests if t["status"] in ("high", "low")]
-        kb, seen, lines = get_kb(), set(), []
+        kb = get_kb()
+        seen: set[str] = set()
+        lines: list[str] = []
         for t in sorted(tests, key=lambda t: c.SEVERITY_ORDER[t["severity"]]):
             kt = kb.test(t.get("code") or "")
             if kt and kt.doctor not in seen and len(lines) < 3:

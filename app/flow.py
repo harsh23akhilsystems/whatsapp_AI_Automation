@@ -160,7 +160,7 @@ def remember_waiting_question(phone: str, report_id: str, text: str, interactive
     (so the "one moment" reply is sent only once)."""
     from app.understanding.understanding_service import quick_intent
     small_talk = quick_intent(text, interactive_id) == "greeting_thanks"
-    q = {"report_id": report_id}
+    q: dict = {"report_id": report_id}
     if small_talk:  # "hello??" must not replace a real question asked earlier
         q["waiting_question"] = None
     res = db.col("reports").find_one_and_update(q, {"$set": {"waiting_question": {"text": text, "iid": interactive_id}}})

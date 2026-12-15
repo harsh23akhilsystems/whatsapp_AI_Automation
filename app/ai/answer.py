@@ -19,20 +19,17 @@ import re
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-
-from app import alerts
+from app import alerts, db
 from app.ai import escalation as E
 from app.ai import guardrails as G
-from app.ai import memory
+from app.ai import memory, schemas
 from app.ai import postprocess as P
 from app.ai import replies as R
-from app.ai import schemas
+from app.ai.llm import LLMError, get_llm
 from app.composer.formatter import merge
+from app.config import BASE_DIR, settings
 from app.domain.models import TurnContext
 from app.reports import catalog as C
-from app.ai.llm import LLMError, get_llm
-from app.config import BASE_DIR, settings
-from app import db
 
 log = logging.getLogger("labbot.answer")
 

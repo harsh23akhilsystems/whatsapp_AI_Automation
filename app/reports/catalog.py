@@ -146,7 +146,7 @@ def enrich(report: dict, older: list[dict] | None = None) -> list[dict]:
         seen.update((k, k2))
         a = assess(t)
         p = prev_index.get(k[0])
-        if p and p.get("value") and _norm_unit(p.get("unit")) == _norm_unit(a.get("unit")):
+        if p and p.get("value") and _norm_unit(p.get("unit") or "") == _norm_unit(a.get("unit") or ""):
             pv, cv = to_number(p["value"]), to_number(a["value"])
             trend = "same" if pv == cv else ("up" if (pv is not None and cv is not None and cv > pv) else "down")
             a["previous"] = {**p, "trend": trend}

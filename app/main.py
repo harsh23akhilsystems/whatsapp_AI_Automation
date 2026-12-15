@@ -8,10 +8,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import db
-from app.reports import pipeline
 from app.config import settings
+from app.reports import pipeline
 from app.retention import cleanup, daily_cleanup_loop
-from app.routes import admin, ingest, simulator, webhook, console
+from app.routes import admin, console, ingest, simulator, webhook
 from app.utils import mask_phone, setup_logging
 
 log = logging.getLogger("labbot")
@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
     from app.infra.queue import get_queue
     try:
         await asyncio.wait_for(get_queue().drain(), timeout=10)  # finish turns in progress
-    except asyncio.TimeoutError:
+    except TimeoutError:
         log.warning("shutdown: some turns unfinished; they are re-queued at the next start")
     await close_all()
     for t in list(pipeline._TASKS):  # unfinished ones stay "processing" and resume on next start

@@ -19,12 +19,12 @@ os.environ.update({
 
 import httpx  # noqa: E402
 import mongomock  # noqa: E402
-from bson.binary import Binary  # noqa: E402
 import pytest  # noqa: E402
+from bson.binary import Binary  # noqa: E402
 
 from app import db  # noqa: E402
 from app.ai import llm as llm_mod  # noqa: E402
-from app.config import reload_settings, settings  # noqa: E402
+from app.config import reload_settings  # noqa: E402
 from app.whatsapp import client as wa  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures" / "reports"

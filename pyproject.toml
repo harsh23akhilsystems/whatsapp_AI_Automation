@@ -1,0 +1,29 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "design"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C90"]
+ignore = ["E501"]  # long Hindi/Hinglish reply strings stay on one line for readability
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B", "C90"]
+# phase-1 modules not yet split into small functions (listed as unfinished work)
+"app/reports/pipeline.py" = ["C901"]
+"app/reports/extract.py" = ["C901"]
+"app/routes/ingest.py" = ["C901"]
+"app/whatsapp/templates.py" = ["C901"]
+"app/whatsapp/client.py" = ["C901"]
+"app/ai/llm.py" = ["C901"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = false
+files = ["app/domain", "app/understanding", "app/handlers", "app/composer", "app/knowledge", "app/infra",
+         "app/workers", "app/reports/report_repository.py"]

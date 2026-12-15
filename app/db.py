@@ -21,7 +21,7 @@ MongoDB's 16 MB document limit); read them with `load_pdf`, and leave `pdf` out 
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
@@ -39,7 +39,7 @@ _db: Database | None = None
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def configure(uri: str | None = None, name: str | None = None, client: Any = None) -> None:
@@ -70,6 +70,7 @@ def col(name: str) -> Collection:
 def next_id(name: str) -> int:
     doc = col("counters").find_one_and_update({"_id": name}, {"$inc": {"seq": 1}}, upsert=True,
                                               return_document=ReturnDocument.AFTER)
+    assert doc is not None  # upsert=True always returns the document
     return int(doc["seq"])
 
 

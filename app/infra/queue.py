@@ -12,8 +12,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Awaitable, Callable, Protocol
+from typing import Protocol
 
 log = logging.getLogger("labbot.queue")
 
@@ -63,7 +64,7 @@ class InProcessTurnQueue:
             left = self._max_debounce - (time.monotonic() - start)
             try:
                 await asyncio.wait_for(ev.wait(), timeout=min(self._debounce, max(left, 0)))
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 return
             if time.monotonic() - start >= self._max_debounce:
                 return

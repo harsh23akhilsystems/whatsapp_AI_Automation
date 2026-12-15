@@ -10,8 +10,8 @@ Pipeline:
 """
 from __future__ import annotations
 
-import logging
 import io
+import logging
 import re
 from pathlib import Path
 
@@ -91,7 +91,7 @@ def rule_based_parse(tables: list[list[list[str]]]) -> list[dict]:
         if "test" not in idx or "value" not in idx:
             continue
         for row in tbl[1:]:
-            def col(k: str) -> str:
+            def col(k: str, idx: dict = idx, row: list = row) -> str:
                 i = idx.get(k)
                 return row[i] if i is not None and i < len(row) else ""
 

@@ -1,10 +1,11 @@
 """AI engine + guardrail behaviour with a fake LLM."""
 from app.ai import memory
 from app.ai.answer import answer_message
-from app.ai.replies import DISCLAIMER_LINE
-DISCLAIMER = DISCLAIMER_LINE["en"]
 from app.ai.llm import LLMError
+from app.ai.replies import DISCLAIMER_LINE
 from tests.conftest import seed_report
+
+DISCLAIMER = DISCLAIMER_LINE["en"]
 
 A, B = "919900000011", "919900000012"
 

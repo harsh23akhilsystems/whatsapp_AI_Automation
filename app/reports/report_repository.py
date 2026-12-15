@@ -12,7 +12,7 @@ from app import db
 from app.knowledge.kb_repository import get_kb
 from app.reports import catalog as C
 
-_cache: "OrderedDict[tuple, list[dict]]" = OrderedDict()
+_cache: OrderedDict[tuple, list[dict]] = OrderedDict()
 _indexes: dict[int, object] = {}  # id(assessed tests list) -> TestIndex, dropped with the cache entry
 _MAX = 512
 

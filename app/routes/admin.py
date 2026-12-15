@@ -7,9 +7,9 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from app import db
 from app.ai.llm import estimate_cost
 from app.config import settings
-from app import db
 from app.reports import pipeline
 from app.routes.ingest import require_key
 from app.utils import is_valid_phone, mask_phone

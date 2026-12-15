@@ -8,12 +8,12 @@ from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import HTMLResponse, Response
 
-from app.whatsapp.templates import interactive_view
-from app.config import settings
 from app import db
+from app.config import settings
 from app.routes.ingest import require_key
 from app.utils import is_valid_phone, normalize_phone
 from app.whatsapp.client import budget_used
+from app.whatsapp.templates import interactive_view
 
 router = APIRouter()
 

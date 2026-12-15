@@ -8,8 +8,8 @@ from __future__ import annotations
 import pytest
 
 from app.domain.models import TurnContext
-from app.reports.report_repository import _link
 from app.reports import catalog as C
+from app.reports.report_repository import _link
 from app.understanding.normalizer import normalize
 from app.understanding.understanding_service import UnderstandingService, get_service
 

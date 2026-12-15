@@ -32,7 +32,7 @@ class Group:
 
 def _group(stored: list[tuple[str, str, str, int]], arrived: list[float]) -> list[Group]:
     groups: list[Group] = []
-    for (body, iid, mtype, in_id), at in zip(stored, arrived):
+    for (body, iid, _mtype, in_id), at in zip(stored, arrived, strict=True):
         if not body and not iid:
             groups.append(Group("", "", in_id, media_only=True, received_at=at))
         elif iid or not groups or groups[-1].interactive_id or groups[-1].media_only:
@@ -78,9 +78,9 @@ async def _answer_groups(phone: str, groups: list[Group], flushed: bool, trace: 
     plans = [await asyncio.to_thread(_plan, phone, g, flushed) for g in groups]
     jobs = {i: asyncio.create_task(answer_message(phone, g.text, inbound_id=g.inbound_id,
                                                   interactive_id=g.interactive_id))
-            for i, (g, p) in enumerate(zip(groups, plans)) if p == "answer"}
+            for i, (g, p) in enumerate(zip(groups, plans, strict=True)) if p == "answer"}
     results: list[str] = []
-    for i, (g, plan) in enumerate(zip(groups, plans)):
+    for i, (g, plan) in enumerate(zip(groups, plans, strict=True)):
         try:
             if plan == "media":
                 await get_client().send_text(phone, MEDIA_REPLY)

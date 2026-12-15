@@ -391,7 +391,7 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
             try:
                 await asyncio.wait_for(asyncio.gather(*(run(b) for b in batches)),
                                        timeout=settings.extract_timeout_s)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 warnings.append("Reading took too long; some pages were not finished.")
                 for p in visual:
                     if p.method != "vision" and p.status == "ok":
@@ -430,7 +430,7 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
         chunks = _chunks(text_pages, settings.extract_chunk_chars)
         results = await asyncio.gather(*(_structure_chunk(c, phone) for c in chunks), return_exceptions=True)
         by_no = {p.no: p for p in text_pages}
-        for chunk, res in zip(chunks, results):
+        for chunk, res in zip(chunks, results, strict=True):
             if isinstance(res, Exception):
                 warnings.append(f"Values on pages {chunk[0].no}-{chunk[-1].no} could not be structured.")
                 log.warning("extraction report=%s structuring pages %d-%d failed: %s", report_id, chunk[0].no,

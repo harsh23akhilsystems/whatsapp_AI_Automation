@@ -67,7 +67,7 @@ def value_line(t: dict, lang: str, marker: bool = False) -> str:
 
 
 def group_of(tests: list[dict]) -> str:
-    groups = {t.get("group") for t in tests if t.get("group")}
+    groups = {str(t["group"]) for t in tests if t.get("group")}
     return groups.pop() if len(groups) == 1 else ""
 
 

@@ -3,15 +3,13 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
-from typing import TypeVar
 
 from app.handlers.base import IntentHandler
 
 _HANDLERS: dict[str, IntentHandler] = {}
-H = TypeVar("H", bound=type[IntentHandler])
 
 
-def register(cls: H) -> H:
+def register[H: type[IntentHandler]](cls: H) -> H:
     _HANDLERS[cls.name] = cls()
     return cls
 

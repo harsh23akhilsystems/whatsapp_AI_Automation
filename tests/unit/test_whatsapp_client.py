@@ -2,10 +2,9 @@
 import httpx
 import pytest
 
-from tests.conftest import doc, docs, seed_report
 from app.whatsapp import client as wa
-from app.whatsapp.templates import validate_payload, text_payload, template_payload, document_payload
-from tests.conftest import FIXTURES
+from app.whatsapp.templates import document_payload, template_payload, text_payload, validate_payload
+from tests.conftest import doc, docs, seed_report
 
 ALLOWED = "919900000001"
 

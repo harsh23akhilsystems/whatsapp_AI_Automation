@@ -1,11 +1,9 @@
 import json
 
-
 from app.ai.answer import MEDIA_REPLY
-from tests.conftest import docs
 from app.routes.webhook import sign
 from app.whatsapp.sim_payloads import inbound_message, status_update
-from tests.conftest import seed_report
+from tests.conftest import docs, seed_report
 
 P = "919900000021"
 

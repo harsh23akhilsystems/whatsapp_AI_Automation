@@ -7,7 +7,6 @@ come back in the order they asked, nobody waits for anybody else; prints p50/p95
 import asyncio
 import os
 import random
-import statistics
 import time
 
 import pytest
