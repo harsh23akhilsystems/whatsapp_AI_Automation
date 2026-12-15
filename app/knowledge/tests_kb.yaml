@@ -375,7 +375,7 @@ tests:
     group: inflammation
     display: ESR
     names: [esr, erythrocyte sedimentation rate]
-    aliases: []
+    aliases: [ईएसआर, sed rate, sedimentation, esr test]
     measures: A general sign of inflammation in the body.
     causes_high: [infection, inflammation, anaemia, older age]
     causes_low: []

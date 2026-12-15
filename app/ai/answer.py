@@ -155,7 +155,8 @@ def allowed_numbers(reports: list[dict], user_texts: list[str]) -> set[str]:
     for r in reports:
         nums |= G.numbers_in(r["raw_text"])
         nums |= G.numbers_in(_report_json(r))
-        nums |= G.numbers_in(r.get("report_date") or "")
+        nums |= {n for n in G.numbers_in(r.get("report_date") or "") if len(n) == 4}  # the year only: a day or
+        # month (e.g. 12 from 2026-12-09) must not let an invented "12 ng/mL" through
     for t in user_texts:  # the patient may quote a (wrong) number; repeating it to correct it is fine
         nums |= G.numbers_in(t)
     return nums

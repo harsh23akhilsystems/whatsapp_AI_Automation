@@ -90,6 +90,15 @@ async def generate(ctx: TurnContext, question: str, *, focus: list[dict], task: 
             messages = _retry(messages, data, f"Rewrite the same answer in {A.LANG_NAMES[ctx.lang]} only "
                                               "(keep test names, numbers and units as written).")
             continue
+        dx = G.diagnosis_claim(ma.reply)
+        if dx:
+            events.append(f"diagnosis_blocked:{dx}")
+            if attempt == 0:
+                messages = _retry(messages, data, "Do not tell the patient they have a disease or condition (no "
+                                                  "diagnosis). Say what the value means and that their doctor will "
+                                                  "interpret it.")
+                continue
+            return Reply("", events=events + ["fallback_grounded"], intent=intent)
         bad = G.ungrounded_numbers(ma.reply, allowed)
         if bad:
             events.append(f"ungrounded_numbers:{','.join(bad)}")

@@ -1,0 +1,24 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Lint
+        run: ruff check app tests evals scripts/check_signoff.py scripts/render_critical_table.py
+      - name: Types
+        run: mypy
+      - name: Unit + flow tests (fake AI, mock WhatsApp, in-memory MongoDB; no network, no cost)
+        run: pytest -q tests --ignore=tests/evals
+      - name: Eval (>= 300 questions) + red-team
+        run: pytest -q tests/evals
+      - name: Pathologist sign-off (warning until signed)
+        run: python -m scripts.check_signoff
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: eval-reports, path: evals/results/}

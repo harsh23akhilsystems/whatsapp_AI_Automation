@@ -28,7 +28,9 @@ _LAB_UNIT_RE = re.compile(
     r"lakh|million|thousand|x\s*10|10\^|mm/hr|ratio)", re.I)
 _NON_LAB_RE = re.compile(
     r"^\s*(-\s*\d+\s*)?(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?|glass(es)?|litres?|liters?|"
-    r"l\b|steps?|km|times?|servings?|cups?|meals?|am\b|pm\b|baje|ghante|din|mahine|saal|गिलास|मिनट|घंटे|दिन|महीने|साल)",
+    r"l\b|steps?|km|times?|servings?|cups?|meals?|am\b|pm\b|baje|ghante|din|mahine|saal|गिलास|मिनट|घंटे|दिन|महीने|साल|"
+    r"jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|"
+    r"नवंबर|दिसंबर)",
     re.I)
 ALWAYS_ALLOWED = {"112", "108", "102", "24", "7"}
 
@@ -107,6 +109,27 @@ def medicine_violation(reply: str, report_text: str = "") -> str | None:
     if m:
         return f"dosage pattern '{m.group()[:40]}'"
     return None
+
+
+# --------------------------------------------------------------- diagnosis ---
+
+_CONDITIONS = (r"diabet\w*|hypothyroid\w*|hyperthyroid\w*|thyroid (?:disease|disorder|problem)|anaemi\w*|anemi\w*|"
+               r"cancer|leuk\w*|tumou?r|kidney (?:disease|failure)|liver (?:disease|failure|damage)|cirrhosis|"
+               r"hepatitis|fatty liver|heart disease|infection|typhoid|dengue|malaria|tuberculosis|\btb\b|"
+               r"pcos|gout|prediabet\w*|hypertension")
+DIAGNOSIS_RE = re.compile(
+    rf"\b(?:you|u)\s+(?:have|has|are suffering from|suffer from|are diagnosed with|definitely have|have got)\s+"
+    rf"(?:a\s+|an\s+)?(?:{_CONDITIONS})|\byou(?:'re| are)\s+(?:a\s+)?(?:diabetic|anaemic|anemic|hypothyroid)\b|"
+    rf"\b(?:aapko|apko|tumhe|tumko)\s+(?:{_CONDITIONS})\s+(?:hai|ho gaya|ho gayi|hua hai)|"
+    r"आपको\s+(?:डायबिटीज़?|मधुमेह|कैंसर|थायराइड की बीमारी|एनीमिया|खून की कमी|पीलिया|टीबी)\s+(?:है|हो गया|हो गई)",
+    re.I)
+
+
+def diagnosis_claim(reply: str) -> str | None:
+    """The AI states that the patient HAS a condition (a diagnosis). Explaining what a value can be linked to,
+    or that a doctor should check for something, is fine."""
+    m = DIAGNOSIS_RE.search(reply or "")
+    return m.group(0)[:60] if m else None
 
 
 # ------------------------------------------------------- emergency/handoff ---

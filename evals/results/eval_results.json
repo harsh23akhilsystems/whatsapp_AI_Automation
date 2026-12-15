@@ -1,0 +1,20 @@
+{
+ "accuracy": 0.9972451790633609,
+ "n": 363,
+ "p50_ms": 17.3,
+ "p95_ms": 28.0,
+ "failures": [
+  {
+   "id": "route-172",
+   "source": "labelled",
+   "lang": "mixed",
+   "text": "dil ki report kaisi hai",
+   "intent": "is_normal",
+   "got_intent": "report_overview",
+   "ok": false,
+   "ok_intent": false,
+   "ok_content": true,
+   "ms": 11.2
+  }
+ ]
+}
