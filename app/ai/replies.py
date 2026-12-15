@@ -167,7 +167,6 @@ def overview(report: dict, tests: list[dict], lang: str) -> Out:
         lines += ["", _t(lang, f"It covers your {joined}.", f"इसमें आपकी {joined} की जाँच है।",
                          f"Ismein aapki {joined} ki jaanch hai.")]
     bad = [t for t in tests if t["severity"] in ("mild", "moderate", "critical")]
-    c = C.counts(tests)
     lines.append("")
     if not bad:
         lines.append(_t(lang, "All your results with a normal range are within it 👍",

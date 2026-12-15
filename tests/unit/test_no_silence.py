@@ -22,7 +22,7 @@ async def test_crash_inside_turn_sends_fallback(client, fake_llm, monkeypatch, f
 
     async def broken(*a, **kw):
         raise failure
-    monkeypatch.setattr("app.conversation.answer_message", broken)
+    monkeypatch.setattr("app.ai.answer.answer_message", broken)  # where the turn worker calls it
     out = await _say(client, "mera cholestrol high h ya low")
     assert len(out) == 1 and "samajh nahi paaya" in out[0]["text"] and out[0]["ui"]["buttons"]  # Hinglish in, Hinglish out
     assert db.col("error_log").find_one({"source": "turn"})

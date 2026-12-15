@@ -346,7 +346,9 @@ async def _context(phone: str, text: str, iid: str, lang: str, inbound_id: int |
     tests, focus = await asyncio.gather(asyncio.to_thread(MongoReportRepository().assessed, latest, older),
                                         asyncio.to_thread(_load_focus, phone))
     script = other_script(text)
-    return TurnContext(phone, text, iid, lang, script, inbound_id, latest, older, tests, recent, focus)
+    ctx = TurnContext(phone, text, iid, lang, script, inbound_id, latest, older, tests, recent, focus)
+    ctx.extra["index"] = await asyncio.to_thread(MongoReportRepository().index, tests)
+    return ctx
 
 
 def _load_focus(phone: str) -> dict:

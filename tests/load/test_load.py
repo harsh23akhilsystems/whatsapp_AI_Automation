@@ -5,6 +5,7 @@ Asserts: webhook ACK < 200 ms, every message is answered, one reply per turn, ea
 come back in the order they asked, nobody waits for anybody else; prints p50/p95.
 """
 import asyncio
+import os
 import random
 import statistics
 import time
@@ -21,13 +22,16 @@ USERS = 100
 WORDS = ["alpha", "gamma"]
 
 
+AI_DELAY = tuple(float(x) for x in os.environ.get("LOAD_FAKE_AI_S", "0.4,1.2").split(","))
+
+
 class SlowFakeLLM:
     def __init__(self) -> None:
         self.calls = 0
 
     async def chat_json(self, messages, *, purpose, **kw):
         self.calls += 1
-        await asyncio.sleep(random.uniform(0.4, 1.2))  # roughly a short Claude Haiku answer
+        await asyncio.sleep(random.uniform(*AI_DELAY))  # roughly a short Claude Haiku answer
         q = messages[-1]["content"]
         word = next((w for w in WORDS if w in q), "other")
         if purpose == "medicine_check":
@@ -41,7 +45,7 @@ def pct(xs, p):
     return xs[min(len(xs) - 1, int(round(p / 100 * (len(xs) - 1))))]
 
 
-@pytest.mark.xfail(strict=False, reason="webhook ACK p95 > 200 ms until turn DB work moves off the event loop")
+@pytest.mark.xfail(strict=False, reason="single process on mongomock (pure-Python DB): the 100-user burst is CPU-bound, so p50 depends on the machine")
 async def test_100_users_3_messages_each(client, monkeypatch):
     monkeypatch.setenv("QUEUE_INLINE", "false")
     monkeypatch.setenv("DEBOUNCE_MS", "0")

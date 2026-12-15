@@ -13,6 +13,7 @@ from app.knowledge.kb_repository import get_kb
 from app.reports import catalog as C
 
 _cache: "OrderedDict[tuple, list[dict]]" = OrderedDict()
+_indexes: dict[int, object] = {}  # id(assessed tests list) -> TestIndex, dropped with the cache entry
 _MAX = 512
 
 
@@ -51,8 +52,16 @@ class MongoReportRepository:
         tests = _link(C.enrich(report, older))
         _cache[key] = tests
         if len(_cache) > _MAX:
-            _cache.popitem(last=False)
+            _indexes.pop(id(_cache.popitem(last=False)[1]), None)
         return tests
+
+    def index(self, tests: list[dict]):  # noqa: ANN201 - TestIndex (import cycle)
+        """Search index of a report's tests, built once per cached report version."""
+        from app.understanding.test_index import build_index
+        idx = _indexes.get(id(tests))
+        if idx is None:
+            idx = _indexes[id(tests)] = build_index(tests, get_kb())
+        return idx
 
 
 def warm(report_id: str) -> None:

@@ -133,10 +133,15 @@ async def send_fallback(phone: str) -> None:
 
 async def _respond(phone: str, text: str, *, interactive_id: str = "", inbound_id: int | None = None,
                    after_ready: bool = False) -> None:
+    ans = await answer_message(phone, text, inbound_id=inbound_id, interactive_id=interactive_id)
+    await deliver(phone, ans, text, after_ready=after_ready)
+
+
+async def deliver(phone: str, ans, text: str, after_ready: bool = False) -> None:  # noqa: ANN001 - Answer (import cycle)
+    """Send a prepared answer (PDF, or text parts + buttons on the last part) and store it."""
     from app import flow
     from app.ai import replies as R
     client = get_client()
-    ans = await answer_message(phone, text, inbound_id=inbound_id, interactive_id=interactive_id)
     if ans.handoff and ans.intent != "talk_to_human":  # the AI noticed a request for a person
         from app import alerts
         await alerts.alert("human", phone, reason=text[:200])

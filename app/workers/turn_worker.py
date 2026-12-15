@@ -13,7 +13,7 @@ from app.ai.answer import MEDIA_REPLY, bot_paused
 from app.infra.idempotency import MongoIdempotencyStore
 from app.infra.queue import Inbound
 from app.infra.timing import Trace
-from app.utils import mask_phone
+from app.utils import mask_phone, record_error
 from app.whatsapp.client import get_client
 
 log = logging.getLogger("labbot.worker")
@@ -58,21 +58,43 @@ def _store_inbound(phone: str, batch: list[Inbound]) -> list[tuple[str, str, str
     return out
 
 
-async def _answer_group(phone: str, g: Group, flushed: bool) -> str:
-    from app.conversation import respond
+def _plan(phone: str, g: Group, flushed: bool) -> str:
+    """What to do with one group: media | staff | summary_was_answer | answer."""
     from app.understanding.understanding_service import quick_intent
-    client = get_client()
     if g.media_only:
-        await client.send_text(phone, MEDIA_REPLY)
-        memory.save_message(phone, "out", MEDIA_REPLY, meta={"kind": "media_reply"})
         return "media"
     if bot_paused(phone) and not G.is_emergency(g.text):
         log.info("staff are handling %s: message stored only", mask_phone(phone))
         return "staff"
     if flushed and quick_intent(g.text, g.interactive_id) in ("greeting_thanks", "get_report"):
         return "summary_was_answer"
-    await respond(phone, g.text, interactive_id=g.interactive_id, inbound_id=g.inbound_id)
-    return "answered"
+    return "answer"
+
+
+async def _answer_groups(phone: str, groups: list[Group], flushed: bool, trace: Trace) -> list[str]:
+    """All answers of a turn are prepared at the same time (AI calls overlap), then sent in order."""
+    from app.ai.answer import answer_message
+    from app.conversation import deliver, send_fallback
+    plans = [await asyncio.to_thread(_plan, phone, g, flushed) for g in groups]
+    jobs = {i: asyncio.create_task(answer_message(phone, g.text, inbound_id=g.inbound_id,
+                                                  interactive_id=g.interactive_id))
+            for i, (g, p) in enumerate(zip(groups, plans)) if p == "answer"}
+    results: list[str] = []
+    for i, (g, plan) in enumerate(zip(groups, plans)):
+        try:
+            if plan == "media":
+                await get_client().send_text(phone, MEDIA_REPLY)
+                memory.save_message(phone, "out", MEDIA_REPLY, meta={"kind": "media_reply"})
+            elif plan == "answer":
+                await deliver(phone, await jobs[i], g.text)
+            results.append("answered" if plan == "answer" else plan)
+        except Exception as e:  # noqa: BLE001 - every message gets a reply
+            log.exception("answer failed for %s", mask_phone(phone))
+            record_error("turn", f"{type(e).__name__}: {str(e)[:200]}")
+            await send_fallback(phone)
+            results.append("fallback")
+        trace.reply_ms.append(round((time.monotonic() - g.received_at) * 1000, 1))
+    return results
 
 
 async def run_turn(phone: str, batch: list[Inbound]) -> None:
@@ -90,9 +112,7 @@ async def run_turn(phone: str, batch: list[Inbound]) -> None:
                 stored = await asyncio.to_thread(_store_inbound, phone, batch)
                 flushed = await flow.flush_for(phone)
             with trace.stage("answer"):
-                for g in _group(stored, [i.received_at for i in batch]):
-                    results.append(await _answer_group(phone, g, flushed))
-                    trace.reply_ms.append(round((time.monotonic() - g.received_at) * 1000, 1))
+                results += await _answer_groups(phone, _group(stored, [i.received_at for i in batch]), flushed, trace)
         except Exception:  # noqa: BLE001 - every message gets a reply
             log.exception("turn crashed for %s", mask_phone(phone))
             await send_fallback(phone)
