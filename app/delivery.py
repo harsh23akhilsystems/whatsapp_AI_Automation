@@ -101,7 +101,9 @@ async def send_report(rep: dict, lang: str) -> str:
         if has_pdf:
             db.col("reports").update_one({"report_id": rid}, {"$set": {"pdf_via_chat": True}})
         return f"template:{r.status},pdf:after_reply"
-    if has_pdf:
+    if has_pdf and pdf_too_large(rid):  # WhatsApp would refuse it: link in chat instead (fallback path)
+        r = SendResult(0, "failed", client.mode, None, "pdf_too_large")
+    elif has_pdf:
         r = await client.send_report_template(phone, rid, filename=report_filename(rep.get("report_date"),
                                                                                    rep.get("patient_name")),
                                               first_name=first_name(rep.get("patient_name")),
@@ -134,6 +136,38 @@ async def _fallback(rep: dict, lang: str, failed: SendResult) -> str:
 def _record(report_id: str, what: str, r: SendResult) -> None:
     db.col("reports").update_one({"report_id": report_id}, {"$set": {
         f"delivery.{what}": {"outbox_id": r.outbox_id, "status": r.status, "error": r.error, "at": db.utcnow()}}})
+
+
+def pdf_too_large(report_id: str) -> bool:
+    r = db.col("reports").find_one({"report_id": report_id}, {"pdf_size": 1}) or {}
+    return float(r.get("pdf_size") or 0) > settings.pdf_link_above_mb * 1024 * 1024
+
+
+def link_text(report_id: str, lang: str) -> str:
+    from app.privacy import links
+    url = links.make(report_id)
+    if not url:
+        return ""
+    h = int(settings.link_valid_hours)
+    return {"hi": f"📄 आपकी रिपोर्ट यहाँ खोलें (लिंक {h} घंटे चलेगा): {url}",
+            "hinglish": f"📄 Apni report yahan kholiye (link {h} ghante chalega): {url}"}.get(
+        lang, f"📄 Open your report here (the link works for {h} hours): {url}")
+
+
+async def on_send_failed(wa_message_id: str) -> None:
+    """Meta reported a report template as failed (e.g. number not on WhatsApp): staff alert, plus an SMS with
+    a signed, expiring link if an SMS provider is configured."""
+    from app.providers.notify import get_sms
+    row = db.col("outbox").find_one({"wa_message_id": wa_message_id, "kind": "template",
+                                     "pdf_report_id": {"$ne": None}}, {"phone": 1, "pdf_report_id": 1, "error": 1})
+    if not row:
+        return
+    phone, rid = row["phone"], row["pdf_report_id"]
+    await alerts.alert("send_failed", phone, report_id=rid, reason=f"WhatsApp: {row.get('error') or 'failed'}"[:300])
+    sms, text = get_sms(), link_text(rid, "en")
+    if sms is not None and text and consent.status(phone) != "out":
+        ok = await sms.send(phone, f"{settings.lab_name}: your report is ready. {text}")
+        audit.log("report_link_sms", phone=phone, report_id=rid, details={"sent": ok, "provider": sms.name})
 
 
 # ------------------------------------------------------ undelivered watch ---

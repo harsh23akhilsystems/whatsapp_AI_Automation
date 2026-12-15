@@ -519,7 +519,7 @@ async def process_report(report_id: str) -> None:
         return
     db.col("reports").update_one({"report_id": report_id}, {"$set": {"extraction.status": "processing"}})
     try:
-        ex, text = await extract_report(bytes(rep["pdf"]), phone=rep["phone"], report_id=report_id)
+        ex, text = await extract_report(db.load_pdf(report_id) or b"", phone=rep["phone"], report_id=report_id)
         db.col("reports").update_one({"report_id": report_id}, {"$set": to_report_fields(ex, text)})
     except Exception as e:  # never leave a report stuck in "processing"
         log.exception("extraction report=%s crashed", report_id)

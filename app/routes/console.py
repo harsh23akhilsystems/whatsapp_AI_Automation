@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import HTMLResponse, Response
 
-from app import db
+from app import audit, db
 from app.config import settings
 from app.routes.ingest import require_key
 from app.utils import is_valid_phone, normalize_phone
@@ -28,6 +28,7 @@ def info():
 @router.get("/console/chat/{phone}")
 def chat(phone: str, x_api_key: str | None = Header(default=None)):
     require_key(x_api_key, settings.admin_api_key)
+    audit.log("staff_viewed_chat", phone=phone, actor="console")
     phone = normalize_phone(phone)
     if not is_valid_phone(phone):
         raise HTTPException(422, "invalid phone")
@@ -85,6 +86,8 @@ def media(outbox_id: int, x_api_key: str | None = Header(default=None)):
     pdf = db.load_pdf((r or {}).get("pdf_report_id"))
     if not pdf:
         raise HTTPException(404, "no media")
+    audit.log("staff_opened_pdf", report_id=(r or {}).get("pdf_report_id"), actor="console",
+              phone=(db.col("reports").find_one({"report_id": (r or {}).get("pdf_report_id")}, {"phone": 1}) or {}).get("phone"))
     return Response(pdf, media_type="application/pdf")
 
 

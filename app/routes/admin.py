@@ -7,7 +7,7 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from app import db
+from app import audit, db
 from app.ai.llm import estimate_cost
 from app.config import settings
 from app.reports import pipeline
@@ -91,6 +91,7 @@ def conversation(phone: str, x_api_key: str | None = Header(default=None), limit
     _auth(x_api_key)
     if not is_valid_phone(phone):
         raise HTTPException(422, "invalid phone")
+    audit.log("staff_viewed_chat", phone=phone, actor="admin")
     msgs = list(db.col("messages").find({"phone": phone}).sort("_id", -1).limit(limit))
     reports = db.col("reports").find({"phone": phone}, db.NO_PDF).sort("created_at", -1)
     return {

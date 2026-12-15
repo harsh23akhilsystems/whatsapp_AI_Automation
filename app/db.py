@@ -119,7 +119,10 @@ def load_pdf(report_id: str | None) -> bytes | None:
     if not report_id:
         return None
     r = col("reports").find_one({"report_id": report_id}, {"pdf": 1})
-    return bytes(r["pdf"]) if r and r.get("pdf") else None
+    if not r or not r.get("pdf"):
+        return None
+    from app.privacy.crypto import unseal
+    return unseal(bytes(r["pdf"]))
 
 
 def ping() -> bool:

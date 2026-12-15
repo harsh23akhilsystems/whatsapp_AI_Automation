@@ -17,6 +17,8 @@ from app import audit, consent, db
 from app.config import settings
 from app.db import utcnow
 from app.flow import deliver_on_ready
+from app.privacy.crypto import enabled as crypto_on
+from app.privacy.crypto import seal
 from app.reports import pipeline
 from app.reports.extract import code_summary, compute_flag
 from app.utils import is_valid_phone, mask_phone, normalize_phone
@@ -36,6 +38,13 @@ def _safe_id(rid: str) -> str:
     if not rid:
         raise HTTPException(422, "invalid report_id")
     return rid
+
+
+def _num(v: object) -> float | None:
+    try:
+        return float(str(v)) if v not in (None, "") else None
+    except ValueError:
+        return None
 
 
 async def _download_pdf(url: str) -> bytes:
@@ -91,6 +100,9 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
     report_date = (data.get("report_date") or None)
     doctor = {k: str(data.get(k) or "").strip()[:120] for k in ("doctor_name", "doctor_phone", "hospital_name")}
     doctor["hospital_address"] = str(data.get("hospital_address") or "").strip()[:300]
+    extra = {"patient_dob": str(data.get("patient_dob") or "").strip()[:20] or None,
+             "patient_sex": str(data.get("patient_sex") or "").strip().lower()[:10] or None,
+             "patient_age": _num(data.get("patient_age"))}
     opt_in = str(data.get("whatsapp_opt_in") or "").strip().lower()  # captured at registration / billing
     opt_in_source = str(data.get("opt_in_source") or "lab_registration").strip()[:60]
     if doctor["doctor_phone"]:
@@ -168,10 +180,10 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         db.insert("reports", {"report_id": report_id, "phone": phone, "patient_name": patient_name,
                               "report_date": report_date, "test_names": test_names,
                               "raw_text": raw_text, "structured": structured, "parse_status": status,
-                              "pdf": Binary(pdf_bytes) if pdf_bytes else None,
+                              "pdf": Binary(seal(pdf_bytes)) if pdf_bytes else None, "pdf_encrypted": crypto_on(),
                               "pdf_size": len(pdf_bytes) if pdf_bytes else 0, "pdf_sha256": sha,
                               "extraction": extraction,
-                              **{k: v or None for k, v in doctor.items()}})
+                              **{k: v or None for k, v in doctor.items()}, **extra})
     except DuplicateKeyError:  # same report_id sent twice at the same moment
         raise HTTPException(409, f"report_id {report_id} already ingested") from None
 

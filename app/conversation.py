@@ -50,6 +50,10 @@ async def process_payload(payload: dict) -> list[str]:
                 value = change.get("value") or {}
                 if value.get("statuses"):
                     await run_webhook_io(_apply_statuses, value["statuses"])
+                    from app.delivery import on_send_failed
+                    for st in value["statuses"]:
+                        if st.get("status") == "failed":
+                            await on_send_failed(st.get("id", ""))
                 contacts = {c.get("wa_id"): (c.get("profile") or {}).get("name") for c in value.get("contacts") or []}
                 for msg in value.get("messages") or []:
                     phone, wa_id = str(msg.get("from", "")), msg.get("id")
@@ -177,6 +181,8 @@ async def deliver(phone: str, ans, text: str, after_ready: bool = False) -> None
         out = R.Out(part, ans.buttons if last else [], ans.list_button if last else "",
                     ans.sections if last else [])
         res = await flow.send_out(phone, out)
+        if "data_erased" in ans.events:  # nothing about this number is stored again
+            continue
         if last:
             _queue_review(phone, ans, res.outbox_id)
         memory.save_message(phone, "out", part, meta={

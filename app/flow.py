@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import logging
 
-from app import alerts, db
+from app import alerts, audit, db
 from app import delivery as D
 from app.ai import guardrails as G
 from app.ai import memory
 from app.ai import replies as R
 from app.config import settings
 from app.delivery import report_filename, window_open
+from app.privacy import family
 from app.reports import catalog as C
 from app.safety import critical
 from app.utils import mask_phone
@@ -86,7 +87,13 @@ async def _send_summary(phone: str, rep: dict, lang: str) -> list[str]:
     """The ready / needs-review card, exactly once per report (plus the PDF in chat if the template
     could not carry it: fallback path only)."""
     done: list[str] = []
-    if rep.get("pdf_via_chat") and D.has_stored_pdf(rep["report_id"]):
+    if rep.get("pdf_via_chat") and D.has_stored_pdf(rep["report_id"]) and D.pdf_too_large(rep["report_id"]):
+        link = D.link_text(rep["report_id"], lang)
+        if link:
+            r = await get_client().send_text(phone, link, report_id=rep["report_id"])
+            audit.log("report_link_sent", phone=phone, report_id=rep["report_id"])
+            done.append(f"link:{r.status}")
+    elif rep.get("pdf_via_chat") and D.has_stored_pdf(rep["report_id"]):
         r = await get_client().send_document(phone, rep["report_id"],
                                              report_filename(rep.get("report_date"), rep.get("patient_name")),
                                              PDF_CAPTION.get(lang, PDF_CAPTION["en"]).format(lab=settings.lab_name))
@@ -119,6 +126,8 @@ async def deliver_on_ready(report_id: str) -> str:
         await critical.on_critical(phone, report_id, enriched(rep), "report_ready")
     lang = patient_lang(phone)
     done = [await D.send_report(rep, lang)]
+    if not done[0].startswith("consent"):
+        family.set_active(phone, report_id)  # a family number now talks about the newest report
     if window_open(phone) and done[0].startswith("template:") and "already" not in done[0]:
         done += await _send_summary(phone, load(report_id) or rep, lang)  # the patient is chatting now
         await _answer_waiting_question(phone, rep)

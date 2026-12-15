@@ -29,6 +29,7 @@ from app.ai.llm import LLMError, get_llm
 from app.composer.formatter import merge
 from app.config import BASE_DIR, settings
 from app.domain.models import TurnContext
+from app.privacy import erase, family, verify
 from app.reports import catalog as C
 
 log = logging.getLogger("labbot.answer")
@@ -130,7 +131,9 @@ def load_reports(phone: str, limit: int = 3) -> list[dict]:
     rows = db.col("reports").find({"phone": phone}, db.NO_PDF).sort([("report_date", -1), ("created_at", -1)]).limit(limit)
     return [dict(report_id=r["report_id"], patient_name=r.get("patient_name"), report_date=r.get("report_date"),
                  raw_text=r.get("raw_text") or "", structured=r.get("structured") or {},
-                 parse_status=r.get("parse_status"), extraction=r.get("extraction") or {}) for r in rows]
+                 parse_status=r.get("parse_status"), extraction=r.get("extraction") or {},
+                 patient_dob=r.get("patient_dob"), patient_age=r.get("patient_age"),
+                 patient_sex=r.get("patient_sex")) for r in rows if not r.get("erased_at")]
 
 
 def _report_json(rep: dict, tests: list[dict] | None = None) -> str:
@@ -299,11 +302,15 @@ async def answer_message(phone: str, text: str, *, inbound_id: int | None = None
                          interactive_id: str = "") -> Answer:
     """One reply for one inbound turn: safety first, report state, then understand -> handlers -> compose."""
     text = (text or "").strip()[:2000]
-    reports, recent = await asyncio.gather(asyncio.to_thread(load_reports, phone),
-                                           asyncio.to_thread(memory.user_texts, phone, settings.history_turns))
+    everyone, recent = await asyncio.gather(asyncio.to_thread(load_reports, phone, 20),
+                                            asyncio.to_thread(memory.user_texts, phone, settings.history_turns))
     earlier = recent[1:] if recent and recent[0].strip() == text else recent
     lang = G.resolve_language(text, earlier)  # from the LATEST message; "ok"/"👍" keep the current language
-    early = await _before_report(phone, text, interactive_id, lang, reports)
+    if interactive_id.startswith("person:"):  # picked whose report (family number)
+        return await _picked_person(phone, interactive_id.partition(":")[2], everyone, lang, inbound_id)
+    mine, must_pick = await asyncio.to_thread(family.scope, phone, everyone)
+    reports = mine[:3]
+    early = await _before_report(phone, text, interactive_id, lang, reports, must_pick=must_pick)
     if early is not None:
         return early
     ctx = await _context(phone, text, interactive_id, lang, inbound_id, reports, recent)
@@ -315,7 +322,66 @@ async def answer_message(phone: str, text: str, *, inbound_id: int | None = None
     return _to_answer(phone, ctx, merge(list(replies)))
 
 
-async def _before_report(phone: str, text: str, iid: str, lang: str, reports: list[dict]) -> Answer | None:
+async def _picked_person(phone: str, rid: str, everyone: list[dict], lang: str, inbound_id: int | None) -> Answer:
+    rep = next((r for r in everyone if r["report_id"] == rid), None)  # only this phone's own reports
+    if rep is None:
+        return _finalize(phone, Answer(msg_no_report(lang), language=lang, events=["pick_unknown_report"]))
+    question = await asyncio.to_thread(family.pending_question, phone)
+    await asyncio.to_thread(family.set_active, phone, rid)
+    audit.log("family_report_selected", phone=phone, report_id=rid)
+    if question:
+        return await answer_message(phone, question, inbound_id=inbound_id)
+    name = (rep.get("patient_name") or "").split()[0].title() if rep.get("patient_name") else ""
+    return _finalize(phone, Answer(_t(lang, f"Okay, we're now talking about {name}'s report. What would you like to know?",
+                                      f"ठीक है, अब हम {name} की रिपोर्ट की बात कर रहे हैं। आप क्या जानना चाहते हैं?",
+                                      f"Theek hai, ab hum {name} ki report ki baat kar rahe hain. Aap kya jaanna chahte hain?"),
+                                   language=lang, events=["family_switched"], intent="family_pick"))
+
+
+async def _privacy(phone: str, text: str, iid: str, lang: str, reports: list[dict],
+                   must_pick: bool) -> Answer | None:
+    """DPDP requests, family numbers and the optional identity check (after safety, before any report data)."""
+    if iid in ("erase:yes", "erase:no"):
+        if iid == "erase:no":
+            return _finalize(phone, Answer(erase.kept_reply(lang), language=lang, events=["erase_cancelled"]))
+        await asyncio.to_thread(erase.erase, phone)
+        return Answer(erase.erased_reply(lang), language=lang, events=["data_erased"], intent="erase",
+                      parts=[erase.erased_reply(lang)])
+    if erase.ERASE_RE.search(text):
+        body, buttons = erase.confirm_prompt(lang)
+        return _finalize(phone, Answer(body, language=lang, buttons=buttons, events=["erase_requested"],
+                                       intent="erase"))
+    if erase.ACCESS_RE.search(text):
+        return _finalize(phone, Answer(await asyncio.to_thread(erase.access_summary, phone, lang), language=lang,
+                                       events=["access_log"], intent="access_log"))
+    if not reports:
+        return None
+    if must_pick or family.SWITCH_RE.match(text):
+        await asyncio.to_thread(family.remember_question, phone, "" if family.SWITCH_RE.match(text) else text, iid)
+        body, button, sections = family.pick_list(await asyncio.to_thread(load_reports, phone, 20), lang)
+        return _finalize(phone, Answer(body, language=lang, list_button=button, sections=sections,
+                                       events=["family_pick"], intent="family_pick"))
+    rep = reports[0]
+    if verify.locked(phone):
+        return _finalize(phone, Answer(verify.locked_reply(lang), language=lang, events=["verify_locked"]))
+    if verify.waiting(phone) and verify.needed(phone, rep):
+        ok, reply, question = await verify.check(phone, rep, text, lang)
+        if not ok:
+            return _finalize(phone, Answer(reply, language=lang, events=["verify_failed"], intent="verify"))
+        if question:
+            return await answer_message(phone, question)
+        return _finalize(phone, Answer(_t(lang, "Thank you, verified ✅ What would you like to know about the report?",
+                                          "धन्यवाद, पुष्टि हो गई ✅ रिपोर्ट के बारे में आप क्या जानना चाहते हैं?",
+                                          "Thank you, verify ho gaya ✅ Report ke baare mein kya jaanna chahte hain?"),
+                                       language=lang, events=["verified"], intent="verify"))
+    if verify.needed(phone, rep):
+        return _finalize(phone, Answer(await asyncio.to_thread(verify.ask, phone, rep, text, lang), language=lang,
+                                       events=["verify_asked"], intent="verify"))
+    return None
+
+
+async def _before_report(phone: str, text: str, iid: str, lang: str, reports: list[dict],
+                         must_pick: bool = False) -> Answer | None:
     """Answers that never depend on the report or the AI: help, emergency, no report, report state."""
     cmd = text.lower().strip(" .!?")
     if cmd in ("help", "menu"):
@@ -329,6 +395,9 @@ async def _before_report(phone: str, text: str, iid: str, lang: str, reports: li
         await alerts.alert("human", phone, reason="patient asked for the lab team")
         return _finalize(phone, Answer(msg_handoff(lang, already), handoff=True, language=lang,
                                        events=["handoff_request"], intent="talk_to_human"))
+    gate = await _privacy(phone, text, iid, lang, reports, must_pick)
+    if gate is not None:
+        return gate
     if _asks_for_doctor(text, iid):  # verified details from the database, whatever the report's state
         from app.contacts.doctor_contact import direct_answer, get_patient_doctor_contact
         rid = reports[0]["report_id"] if reports else None

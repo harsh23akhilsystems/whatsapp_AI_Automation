@@ -101,9 +101,22 @@ async def _consent_reply(phone: str, text: str) -> None:
     memory.save_message(phone, "out", msg, meta={"kind": f"consent_{kind}"})
 
 
+async def _rate_notice(phone: str) -> None:
+    from app import flow
+    from app.privacy import ratelimit
+    if not await asyncio.to_thread(ratelimit.should_notify, phone):
+        return
+    msg = ratelimit.notice(flow.patient_lang(phone))
+    await get_client().send_text(phone, msg)
+    memory.save_message(phone, "out", msg, meta={"kind": "rate_limited"})
+
+
 def _plan(phone: str, g: Group, flushed: bool) -> str:
     """What to do with one group: media | staff | summary_was_answer | answer."""
+    from app.privacy import ratelimit
     from app.understanding.understanding_service import quick_intent
+    if ratelimit.over_limit(phone) and not G.is_emergency(g.text):
+        return "rate_limited"
     if g.media_only:
         return "media"
     if bot_paused(phone) and not G.is_emergency(g.text):
@@ -134,6 +147,9 @@ async def _answer_groups(phone: str, groups: list[Group], flushed: bool, trace: 
                 await deliver(phone, await jobs[i], g.text)
             elif plan == "consent":
                 await _consent_reply(phone, g.text)
+            elif plan == "rate_limited":
+                outcome = "merged"  # one notice covers the burst
+                await _rate_notice(phone)
             results.append("answered" if plan == "answer" else plan)
         except Exception as e:  # noqa: BLE001 - every message gets a reply
             log.exception("answer failed for %s", mask_phone(phone))

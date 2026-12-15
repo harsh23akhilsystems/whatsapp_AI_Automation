@@ -66,6 +66,14 @@ class Settings:
     reply_watchdog_minutes: float = 5.0     # inbound message without an outcome after this -> staff alert
     critical_callback_minutes: int = 60     # critical value -> staff must call the patient back within this
     review_sample_pct: float = 5.0          # share of AI replies put in the review queue at random
+    data_encryption_key: str = ""           # Fernet key: stored PDFs encrypted at rest when set
+    public_base_url: str = ""               # https://... where /r/<token> report links are served
+    link_secret: str = ""                   # HMAC key for signed report links
+    link_valid_hours: float = 72.0
+    pdf_link_above_mb: float = 15.0         # bigger PDFs go as a signed link instead of a WhatsApp document
+    rate_limit_per_min: int = 20            # inbound messages per number per minute (0 = off)
+    verify_mode: str = "off"                # off | last4 | dob: identity check before report details
+    verify_valid_days: int = 30
     template_language: str = "en_US"
     template_language_hi: str = ""      # language code of the Hindi variant, e.g. "hi" (empty = English only)
     template_params: str = ""           # what fills {{1}},{{2}},..: e.g. "name,tests,date" ("" for hello_world)
@@ -169,6 +177,14 @@ def load_settings() -> Settings:
         reply_watchdog_minutes=float(_env("REPLY_WATCHDOG_MINUTES", "5") or 5),
         critical_callback_minutes=int(_env("CRITICAL_CALLBACK_MINUTES", "60") or 60),
         review_sample_pct=float(_env("REVIEW_SAMPLE_PCT", "5") or 5),
+        data_encryption_key=_env("DATA_ENCRYPTION_KEY", ""),
+        public_base_url=_env("PUBLIC_BASE_URL", ""),
+        link_secret=_env("LINK_SECRET", ""),
+        link_valid_hours=float(_env("LINK_VALID_HOURS", "72") or 72),
+        pdf_link_above_mb=float(_env("PDF_LINK_ABOVE_MB", "15") or 15),
+        rate_limit_per_min=int(_env("RATE_LIMIT_PER_MIN", "20") or 20),
+        verify_mode=_env("VERIFY_MODE", "off").lower(),
+        verify_valid_days=int(_env("VERIFY_VALID_DAYS", "30") or 30),
         template_language=_env("TEMPLATE_LANGUAGE", "en_US"),
         template_language_hi=_env("TEMPLATE_LANGUAGE_HI", ""),
         template_params=_env("TEMPLATE_PARAMS", ""),
