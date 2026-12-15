@@ -27,9 +27,12 @@ def new_wamid() -> str:
 
 
 def inbound_message(phone: str, text: str | None = None, msg_type: str = "text", name: str = "Test User",
-                    wamid: str | None = None) -> dict:
+                    wamid: str | None = None, reply_id: str = "", reply_kind: str = "button") -> dict:
     msg: dict = {"from": phone, "id": wamid or new_wamid(), "timestamp": str(int(time.time())), "type": msg_type}
-    if msg_type == "text":
+    if msg_type == "interactive":  # the patient tapped a reply button or a list row
+        key = "list_reply" if reply_kind == "list" else "button_reply"
+        msg["interactive"] = {"type": key, key: {"id": reply_id, "title": text or ""}}
+    elif msg_type == "text":
         msg["text"] = {"body": text or ""}
     elif msg_type == "image":
         msg["image"] = {"mime_type": "image/jpeg", "sha256": "SIMULATED", "id": "MEDIA_SIM_1",

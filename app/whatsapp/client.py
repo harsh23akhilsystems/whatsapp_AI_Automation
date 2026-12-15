@@ -205,18 +205,38 @@ class WhatsAppClient:
     async def send_text(self, phone: str, body: str, report_id: str | None = None) -> SendResult:
         return await self._dispatch(phone, "text", T.text_payload(phone, body), body, report_id=report_id)
 
+    async def send_buttons(self, phone: str, body: str, buttons: list[tuple[str, str]], footer: str = "",
+                           report_id: str | None = None) -> SendResult:
+        p = T.buttons_payload(phone, body, buttons, footer)
+        return await self._dispatch(phone, "interactive", p, body + (f"\n\n{footer}" if footer else ""),
+                                    report_id=report_id)
+
+    async def send_list(self, phone: str, body: str, button_text: str, sections: list[dict], footer: str = "",
+                        report_id: str | None = None) -> SendResult:
+        p = T.list_payload(phone, body, button_text, sections, footer)
+        return await self._dispatch(phone, "interactive", p, body, report_id=report_id)
+
     async def send_template(self, phone: str, patient_name: str | None = None,
-                            report_id: str | None = None) -> SendResult:
-        p = T.template_payload(phone, patient_name)
+                            report_id: str | None = None, *, tests: str = "", sample_date: str = "",
+                            hindi: bool = False) -> SendResult:
+        p = T.template_payload(phone, patient_name, tests=tests, sample_date=sample_date, hindi=hindi)
         return await self._dispatch(phone, "template", p, f"template:{settings.report_ready_template}",
                                     report_id=report_id)
 
     async def send_document(self, phone: str, report_id: str, filename: str, caption: str) -> SendResult:
-        """Send the PDF stored with `report_id` in MongoDB."""
+        """Send the PDF stored with `report_id` in MongoDB - at most once per report and phone."""
+        done = pdf_already_sent(phone, report_id)
+        if done:
+            return SendResult(done["_id"], done["status"], done.get("mode", self.mode), done.get("wa_message_id"),
+                              "already sent")
         p = T.document_payload(phone, "<MEDIA_ID_FROM_UPLOAD>", filename, caption)
         return await self._dispatch(phone, "document", p, caption, pdf_report_id=report_id, report_id=report_id)
 
     def queue_pending_document(self, phone: str, report_id: str, filename: str, caption: str) -> int:
+        existing = db.col("outbox").find_one({"phone": phone, "kind": "document", "pdf_report_id": report_id,
+                                              "status": {"$nin": ["failed", "blocked", "superseded"]}}, {"_id": 1})
+        if existing:
+            return existing["_id"]
         p = T.document_payload(phone, "<MEDIA_ID_FROM_UPLOAD>", filename, caption)
         return self._new_outbox(phone, "document", p, caption, report_id, report_id, status="pending")
 
@@ -234,16 +254,24 @@ class WhatsAppClient:
             results.append(await self.send_document(phone, rid, filename, caption))
         return results
 
-    async def mark_read(self, wa_message_id: str) -> None:
-        """Blue ticks. Live mode only; not a message send, so it never touches the budget."""
+    async def mark_read(self, wa_message_id: str, typing: bool = False) -> None:
+        """Blue ticks (+ optional typing indicator). Live mode only; not a message, never uses the budget."""
         if self.mode != "live" or not wa_message_id:
             return
         try:
             async with self._http() as http:
-                await http.post(f"{self._base()}/messages", json=T.read_receipt_payload(wa_message_id),
+                await http.post(f"{self._base()}/messages",
+                                json=T.read_receipt_payload(wa_message_id, typing and settings.typing_indicator),
                                 headers=self._headers())
         except httpx.HTTPError as e:
             log.warning("mark_read failed: %s", type(e).__name__)
+
+
+def pdf_already_sent(phone: str, report_id: str) -> dict | None:
+    """The outbox row of this report's PDF to this phone if it was sent (or is being sent)."""
+    return db.col("outbox").find_one({"phone": phone, "kind": "document", "pdf_report_id": report_id,
+                                      "status": {"$in": ["queued", "sent", "delivered", "read", "dry_run"]}},
+                                     {"_id": 1, "status": 1, "mode": 1, "wa_message_id": 1})
 
 
 def apply_status_update(wa_message_id: str, status: str, error: str | None = None) -> bool:

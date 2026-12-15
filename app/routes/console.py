@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import HTMLResponse, Response
 
+from app.whatsapp.templates import interactive_view
 from app.config import settings
 from app import db
 from app.routes.ingest import require_key
@@ -39,6 +40,7 @@ def chat(phone: str, x_api_key: str | None = Header(default=None)):
     items += [{"dir": "out", "id": o["_id"], "kind": o["kind"], "status": o["status"], "mode": o.get("mode"),
                "text": o.get("text", ""), "error": o.get("error"),
                "has_pdf": bool(o["kind"] == "document" and o.get("pdf_report_id")),
+               "ui": interactive_view(o.get("payload")),
                "at": o["created_at"].isoformat()} for o in outs]
     rep = [{"report_id": r["report_id"], "report_date": r.get("report_date"), "parse_status": r.get("parse_status"),
             "tests": len((r.get("structured") or {}).get("tests", [])),

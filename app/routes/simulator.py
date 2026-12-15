@@ -16,6 +16,7 @@ from app.config import settings
 from app import db
 from app.routes.webhook import sign
 from app.utils import is_valid_phone
+from app.whatsapp.templates import interactive_view
 from app.whatsapp.sim_payloads import inbound_message
 
 router = APIRouter(prefix="/simulator")
@@ -26,6 +27,8 @@ class SimSend(BaseModel):
     text: str | None = None
     type: str = "text"
     name: str = "Simulated Patient"
+    reply_id: str = ""          # type "interactive": the id of the tapped button / list row
+    reply_kind: str = "button"  # button | list
 
 
 def _guard() -> None:
@@ -41,7 +44,7 @@ def _row(r: dict) -> dict:
     return {"id": r["_id"], "kind": r["kind"], "status": r["status"], "mode": r.get("mode"), "text": r.get("text", ""),
             "media_url": f"/simulator/media/{r['_id']}" if r["kind"] == "document" and r.get("pdf_report_id") else None,
             "filename": ((r.get("payload") or {}).get("document") or {}).get("filename"),
-            "at": r["created_at"].isoformat()}
+            "ui": interactive_view(r.get("payload")), "at": r["created_at"].isoformat()}
 
 
 async def post_to_webhook(app, payload: dict) -> int:  # noqa: ANN001
@@ -62,12 +65,13 @@ async def sim_send(req: SimSend, request: Request):
         raise HTTPException(422, "invalid phone")
     top = db.col("outbox").find_one({}, {"_id": 1}, sort=[("_id", -1)])
     last = top["_id"] if top else 0
-    payload = inbound_message(req.phone, req.text, req.type, req.name)
+    payload = inbound_message(req.phone, req.text, req.type, req.name, reply_id=req.reply_id,
+                              reply_kind=req.reply_kind)
     code = await post_to_webhook(request.app, payload)
     if code != 200:
         raise HTTPException(502, f"webhook returned {code}")
     out = _outbox_rows(req.phone, last)
-    replies = [o["text"] for o in out if o["kind"] == "text"]
+    replies = [o["text"] for o in out if o["kind"] in ("text", "interactive")]
     return {"webhook_status": code, "message_id": payload["entry"][0]["changes"][0]["value"]["messages"][0]["id"],
             "reply": "\n\n".join(replies), "outbox": out}
 

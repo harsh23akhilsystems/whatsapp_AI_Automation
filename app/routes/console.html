@@ -61,6 +61,8 @@ h2{font-size:17px;margin:0;font-weight:700}.hint{color:var(--muted);font-size:13
 .b.failed,.b.blocked{background:#fee4e2}.b.pending{background:#fff4d6}
 .bt{font-size:14.3px;white-space:pre-wrap;word-wrap:break-word}
 .att{display:flex;align-items:center;gap:10px;padding:10px;border-radius:7px;background:#ffffffb3;min-width:260px}
+.qr{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.qr button{flex:1 1 auto;border:0;background:#fff;color:#027eb5;font-weight:600;font-size:13px;padding:8px 10px;border-radius:7px;cursor:pointer;box-shadow:0 1px 1px #0000001a}.qr button:hover{background:#f0f9ff}
+.lrows{display:none;flex-direction:column;gap:4px;margin-top:4px}.lrows.open{display:flex}.lrows button{text-align:left;border:0;background:#fff;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13px}.lrows button small{display:block;color:var(--muted);font-size:11.5px}.lrows button:hover{background:#f0f9ff}
 .att.click{cursor:pointer}.att.click:hover{background:#fff}.att>svg{color:var(--bad);font-size:26px}.aname{font-weight:600;font-size:13.5px}.asize{font-size:11.5px;color:var(--muted)}
 .disc{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding-top:4px}
 .bm{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:11.5px;color:var(--muted)}
@@ -285,7 +287,12 @@ async function refresh(force){
    a.append(icon('file'),m);if(it.has_pdf)a.onclick=()=>openPdf(it.id);b.append(a)}
   if(it.dir==='in'&&it.kind&&it.kind!=='text'&&!t)t='['+it.kind+' sent]';
   let disc=null;const k=t.lastIndexOf('ℹ️');if(it.dir==='out'&&k>=0){disc=t.slice(k+2).trim();t=t.slice(0,k).trim()}
-  if(t)b.append(el('div','bt',t));
+  if(t){const bt=el('div','bt');bt.innerHTML=waFormat(t);b.append(bt)}
+  if(it.ui&&it.ui.buttons){const q=el('div','qr');for(const x of it.ui.buttons){const bb=el('button',null,x.title);bb.onclick=()=>tap(x.id,x.title,'button');q.append(bb)}b.append(q)}
+  if(it.ui&&it.ui.list){const q=el('div','qr');const lb=el('button',null,'☰ '+it.ui.list.button);const rows=el('div','lrows');
+   lb.onclick=()=>rows.classList.toggle('open');q.append(lb);
+   for(const r of it.ui.list.rows){const rb=el('button',null,r.title);if(r.description)rb.append(el('small',null,r.description));rb.onclick=()=>tap(r.id,r.title,'list');rows.append(rb)}
+   b.append(q,rows)}
   if(disc){const d=el('div','disc');d.append(icon('info'),el('span',null,disc));b.append(d)}
   if(it.error)b.append(el('div','err-line','Reason: '+it.error));
   const m=el('div','bm');m.append(el('span',null,hhmm(it.at)));if(it.dir==='out'){const tk=ticks(it.status);if(tk)m.append(tk)}
@@ -295,6 +302,14 @@ async function refresh(force){
  if(atBottom||force)c.scrollTop=c.scrollHeight;
 }
 
+function waFormat(t){const esc=t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ return esc.replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g,'$1<i>$2</i>')}
+async function tap(id,title,kind){ // simulate the patient tapping a button / list row
+ if(!current)return;const c=$('chat');const pill=c.querySelector('.pill');if(pill)pill.remove();
+ const b=el('div','b in');b.append(el('div','bt',title));c.append(b,el('div','pill','AI is typing…'));c.scrollTop=c.scrollHeight;
+ try{const r=await fetch('/simulator/send',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({phone:current,text:title,type:'interactive',reply_id:id,reply_kind:kind})});if(!r.ok)alert('Tap failed ('+r.status+')')}
+ finally{refresh(true);loadRecent()}}
 $('replyf').onsubmit=async e=>{
  e.preventDefault();const t=$('replytxt').value.trim();if(!t||!current)return;
  $('replytxt').value='';$('replytxt').disabled=true;
