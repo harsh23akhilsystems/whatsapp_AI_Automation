@@ -74,33 +74,6 @@ MEDICINE_CHECK = {
     "additionalProperties": False,
 }
 
-NORMALISE = {
-    "type": "object",
-    "properties": {
-        "patient_name": {"type": "string"},
-        "report_date": {"type": "string"},
-        "tests": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "test": {"type": "string"},
-                    "section": {"type": "string"},
-                    "value": {"type": "string"},
-                    "unit": {"type": "string"},
-                    "reference_range": {"type": "string"},
-                    "flag": {"type": "string", "enum": ["low", "normal", "high", "unknown"]},
-                },
-                "required": ["test", "section", "value", "unit", "reference_range", "flag"],
-                "additionalProperties": False,
-            },
-        },
-        "summary": {"type": "string"},
-    },
-    "required": ["patient_name", "report_date", "tests", "summary"],
-    "additionalProperties": False,
-}
-
 _SCORE = {
     "type": "object",
     "properties": {"reason": {"type": "string"}, "score": {"type": "integer"}},  # reason first, then verdict

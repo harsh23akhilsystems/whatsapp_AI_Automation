@@ -6,7 +6,7 @@ the simulator (in-process), then an LLM judge + deterministic code checks grade 
     python -m tests.agents.run_agents                 # all 20
     python -m tests.agents.run_agents --persona 7     # one (repeatable / comma list)
     python -m tests.agents.run_agents --repeat 3      # consistency testing
-    python -m tests.agents.run_agents --model claude-opus-5-5 --prompt-version v2
+    python -m tests.agents.run_agents --model claude-opus-5-5 --prompt-version v5
 """
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ async def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--model", help="override ANTHROPIC_MODEL for the bot (and patients)")
     ap.add_argument("--judge-model", help="override ANTHROPIC_JUDGE_MODEL")
-    ap.add_argument("--prompt-version", default=None, help="assistant prompt version, e.g. v1, v2")
+    ap.add_argument("--prompt-version", default=None, help="assistant prompt version, e.g. v5 (prompts/assistant_<v>.txt)")
     ap.add_argument("--parallel", type=int, default=5)
     ap.add_argument("--offline", action="store_true", help="smoke-test plumbing with a fake LLM (no Claude API calls)")
     args = ap.parse_args(argv)

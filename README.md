@@ -138,8 +138,8 @@ Bulk-ingest a folder of real PDFs (refused if the server is in `live` mode):
 7. **Template:** submit `report_ready_v1` (English + Hindi, the PDF as its document header, buttons
    "Explain my report" / "Talk to the lab"): steps in [`docs/template_submission.md`](docs/template_submission.md).
    Until Meta approves it, keep `REPORT_READY_TEMPLATE=hello_world` and `REPORT_TEMPLATE_DOCUMENT=false`.
-8. Run `python scripts/dry_run_check.py --phone <your number>`, then follow
-   [`scripts/live_demo_plan.md`](scripts/live_demo_plan.md) to switch to `live`.
+8. Test with `WHATSAPP_MODE=dry_run` (the outbox shows the exact request), then `live` with only your own
+   number in `LIVE_ALLOWED_NUMBERS`: steps at the end of [`docs/template_submission.md`](docs/template_submission.md).
 
 ### How a report reaches the patient
 

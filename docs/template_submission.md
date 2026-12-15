@@ -62,3 +62,29 @@ the PDF attached; tap **Explain my report** and you get the summary card.
   patient writes.
 - Fix the template in WhatsApp Manager (quality rating, wording), or submit `report_ready_v2` and change
   `REPORT_READY_TEMPLATE`.
+
+## Optional: a text-only fallback template
+
+Used only if `report_ready_v1` is paused or rejected (`REPORT_FALLBACK_TEMPLATE`). It has no PDF; the PDF and
+summary follow in chat once the patient taps a button or replies. Submit it as a separate **Utility** template,
+e.g. `report_notice_v1`, English (`en`) and Hindi (`hi`):
+
+```
+Hi {{1}}, your My Smart Lab report from {{2}} is ready. Tap below to receive it here.
+```
+```
+नमस्ते {{1}}, My Smart Lab में आपकी रिपोर्ट ({{2}}) तैयार है। रिपोर्ट यहीं पाने के लिए नीचे टैप करें।
+```
+Quick-reply buttons: `Get my report` / `मेरी रिपोर्ट` and `Talk to the lab` / `लैब से बात करें`. Sample values:
+`Rahul`, `9 Dec`. Keep it free of links and promotions; a variable must not start or end the body.
+
+```
+REPORT_FALLBACK_TEMPLATE=report_notice_v1
+TEMPLATE_PARAMS=name,date        # what fills {{1}}, {{2}}: name | tests | date
+```
+
+## Before going live
+
+1. `WHATSAPP_MODE=dry_run`: the outbox shows the exact template request that would go to Meta.
+2. `WHATSAPP_MODE=live` with only your own number in `LIVE_ALLOWED_NUMBERS`.
+3. Use a System User access token: Meta's temporary tokens expire after 24 hours.

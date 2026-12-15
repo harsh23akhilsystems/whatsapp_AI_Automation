@@ -1,7 +1,6 @@
 import pytest
 
-from app.config import reload_settings
-from app.reports.extract import compute_flag, extract_pdf, normalise, rule_based_parse, validate_tests
+from app.reports.extract import compute_flag, extract_pdf, rule_based_parse, validate_tests
 from tests.conftest import FIXTURES
 
 
@@ -46,34 +45,3 @@ def test_validate_drops_hallucinated_values():
     ], text)
     assert dropped == 1 and len(tests) == 1
     assert tests[0]["flag"] == "low"  # recomputed in code, LLM's wrong flag ignored
-
-
-async def test_normalise_without_key_uses_rule_based():
-    text, tables = extract_pdf(FIXTURES / "thyroid_report.pdf")
-    structured, status = await normalise(text, tables)
-    assert status == "rule_based"
-    assert any(t["test"].startswith("TSH") and t["flag"] == "high" for t in structured["tests"])
-
-
-async def test_normalise_with_llm_validates(fake_llm, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
-    reload_settings()
-    text, tables = extract_pdf(FIXTURES / "thyroid_report.pdf")
-    fake_llm.responder = lambda m, p: {"tests": [
-        {"test": "TSH (Ultrasensitive)", "value": "6.85", "unit": "uIU/mL", "reference_range": "0.27 - 4.20", "flag": "high"},
-        {"test": "Free T4", "value": "1.77", "unit": "ng/dL", "reference_range": "0.9 - 1.7", "flag": "high"},
-    ], "summary": "TSH is high."}
-    structured, status = await normalise(text, tables)
-    assert status == "partial"  # invented Free T4 was dropped
-    assert [t["test"] for t in structured["tests"]] == ["TSH (Ultrasensitive)"]
-
-
-async def test_normalise_llm_failure_falls_back(fake_llm, monkeypatch):
-    from app.ai.llm import LLMError
-
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
-    reload_settings()
-    fake_llm.responder = lambda m, p: LLMError("boom")
-    text, tables = extract_pdf(FIXTURES / "lipid_report.pdf")
-    structured, status = await normalise(text, tables)
-    assert status == "rule_based" and len(structured["tests"]) == 6

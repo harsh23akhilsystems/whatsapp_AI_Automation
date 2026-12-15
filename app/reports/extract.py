@@ -1,12 +1,9 @@
-"""PDF text/table extraction and normalisation into structured lab values.
-
-Pipeline:
-  1. pdfplumber -> raw text + tables
-  2. Claude (structured output, prompts/normalise_v1.txt) -> tests[] + summary
-  3. Validation in code: every value must literally appear in the raw text;
-     flags are recomputed from numeric reference ranges where possible.
-  4. Fallback: rule-based table parser (no LLM) -> parse_status=rule_based;
-     nothing usable -> parse_status=partial (raw text is still kept).
+"""Helpers for reading lab-report PDFs, used by app/reports/pipeline.py (the whole-document reader) and
+by a PDF a patient sends in chat:
+  - pdfplumber -> raw text + tables (extract_pdf)
+  - rule-based table parser, no AI (rule_based_parse)
+  - flags recomputed from numeric reference ranges (compute_flag)
+  - validation: every value must literally appear in the raw text (validate_tests)
 """
 from __future__ import annotations
 
@@ -16,10 +13,6 @@ import re
 from pathlib import Path
 
 import pdfplumber
-
-from app.ai import schemas
-from app.ai.llm import LLMError, get_llm
-from app.config import BASE_DIR, settings
 
 log = logging.getLogger("labbot.extract")
 
@@ -133,30 +126,3 @@ def validate_tests(tests: list[dict], raw_text: str) -> tuple[list[dict], int]:
         kept.append({"test": name, "section": str(t.get("section", "") or ""), "value": value,
                      "unit": str(t.get("unit", "") or ""), "reference_range": ref, "flag": flag})
     return kept, dropped
-
-
-def _load_prompt(name: str) -> str:
-    return (BASE_DIR / "prompts" / name).read_text(encoding="utf-8")
-
-
-async def normalise(raw_text: str, tables: list[list[list[str]]], phone: str | None = None) -> tuple[dict, str]:
-    """Return (structured, parse_status)."""
-    rule_tests = rule_based_parse(tables)
-    if settings.llm_enabled and raw_text.strip():
-        try:
-            data = await get_llm().chat_json(
-                [{"role": "system", "content": _load_prompt("normalise_v1.txt")},
-                 {"role": "user", "content": f"<report>\n{raw_text[:12000]}\n</report>"}],
-                purpose="normalise", phone=phone, schema=schemas.NORMALISE)
-            tests, dropped = validate_tests(data.get("tests") or [], raw_text)
-            if tests:
-                summary = str(data.get("summary") or "").strip() or code_summary(tests)
-                status = "ok" if dropped == 0 else "partial"
-                if dropped:
-                    log.warning("normalise: dropped %d unverifiable tests", dropped)
-                return {"tests": tests, "summary": summary}, status
-        except (LLMError, ValueError, KeyError) as e:
-            log.warning("LLM normalisation failed, using rule-based parser: %s", e)
-    if rule_tests:
-        return {"tests": rule_tests, "summary": code_summary(rule_tests)}, "rule_based"
-    return {"tests": [], "summary": code_summary([])}, "partial"
