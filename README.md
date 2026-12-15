@@ -135,21 +135,21 @@ Bulk-ingest a folder of real PDFs (refused if the server is in `live` mode):
    - Callback URL: `https://<your-ngrok-id>.ngrok-free.app/webhook`
    - Verify token: the same value as `WHATSAPP_VERIFY_TOKEN` in `.env`
    - Click **Verify and save**, then **subscribe** to the `messages` field.
-7. **Template:** `hello_world` (en_US) is pre-approved and works for the demo. For production, create a
-   template such as *"Hello {{1}}, your {{lab}} report is ready. Reply to this message to receive it and
-   ask questions."* in **WhatsApp Manager → Message templates**. Once it's approved, set
-   `REPORT_READY_TEMPLATE`, `TEMPLATE_LANGUAGE` and `TEMPLATE_HAS_NAME_PARAM=true`.
+7. **Template:** submit `report_ready_v1` (English + Hindi, the PDF as its document header, buttons
+   "Explain my report" / "Talk to the lab"): steps in [`docs/template_submission.md`](docs/template_submission.md).
+   Until Meta approves it, keep `REPORT_READY_TEMPLATE=hello_world` and `REPORT_TEMPLATE_DOCUMENT=false`.
 8. Run `python scripts/dry_run_check.py --phone <your number>`, then follow
    [`scripts/live_demo_plan.md`](scripts/live_demo_plan.md) to switch to `live`.
 
-### Why a template first?
+### How a report reaches the patient
 
-WhatsApp lets a business send free-form messages (text, documents) only within **24 hours of the
-patient's last message**. Outside that window only an approved template can be sent. So:
-
-- **Window closed:** send the template and keep the PDF as `pending`. When the patient replies, the PDF
-  is sent automatically and the reply is answered.
-- **Window open:** send the PDF directly.
+WhatsApp lets a business start a conversation only with an approved template. `report_ready_v1` carries the
+PDF itself, so the moment a report is ready (and the number has a WhatsApp opt-in) the patient gets
+*"Hi Asha, your My Smart Lab report for sample collected on 14 Dec 2026 is ready 📄 Report ID: …"* with the PDF
+attached, once per report. Tapping **Explain my report** (or writing anything) brings the summary card; **Talk to
+the lab** alerts staff. WhatsApp's sent / delivered / read / failed status is tracked per report (dashboard →
+Deliveries); not delivered in time → one retry, then staff; template rejected → staff alert + fallback template;
+number not on WhatsApp → staff alert + SMS link (if an SMS provider is set up).
 
 ## 6. Safety, privacy and quality
 
@@ -280,4 +280,20 @@ curl -X POST -H "X-API-Key: $ADMIN_API_KEY" localhost:8001/admin/reports/RPT-xxx
 
 **Staff alerts.** Critical values, reports needing review, emergencies and "talk to the lab" requests are stored in `handoffs`, with a `type` field. They show on the admin page and can also be posted to `ALERT_WEBHOOK_URL`. `GET /admin/status` → `assistant` shows counts for the last 7 days: replies by intent, code vs AI answers, safety events and open alerts.
 
-**Template.** See `docs/whatsapp_templates.md` to replace `hello_world` with a Utility template.
+**Template.** See `docs/template_submission.md`. More docs: `docs/config_reference.md` (every setting),
+`docs/critical_values_for_pathologist.md` (for sign-off), `docs/incident_runbook.md` (what to do when…).
+
+## Phase 3 at a glance
+
+- **Every message gets an outcome** (replied / merged / staff / ignored reaction / fallback); a watchdog alerts
+  staff about any message left without one. Voice notes, photos, PDFs, stickers, locations, contacts, reactions
+  (👍/👎 = feedback) each have their own handling (`app/inbound/`).
+- **Clinical safety by code** (`app/safety/`): critical-value protocol (alert + call-back task + audit), child /
+  pregnancy range wording, review queue (5% random + every critical / emergency / medicine / 👎 reply), number guard,
+  medicine guard, diagnosis guard, pathologist sign-off check.
+- **Privacy / DPDP** (`app/privacy/`): consent with STOP/START, family numbers ("whose report?"), optional identity
+  check, "delete my data", "who has seen my data", staff access audit, PDFs encrypted at rest, signed expiring links,
+  rate limit. New collection `audit_log`.
+- **Staff dashboard** at `/admin`: inbox, take over / return to bot, alerts and call-backs, deliveries, review, quality.
+- **Evals in CI**: `pytest tests/evals` (363 questions + 46 red-team cases, fake AI, free); results in
+  `evals/results/`. `scripts/run_live_eval.py` replays them against real Claude (paid; ask first).

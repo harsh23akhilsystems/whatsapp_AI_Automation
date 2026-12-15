@@ -1,3 +1,7 @@
+> **Superseded in phase 3** by [`template_submission.md`](template_submission.md): the report PDF now travels
+> inside the `report_ready_v1` template. This page is kept for the text-only fallback template
+> (`REPORT_FALLBACK_TEMPLATE`).
+
 # WhatsApp "report ready" template
 
 WhatsApp only lets a business start a conversation (or write after 24 hours of silence) with a

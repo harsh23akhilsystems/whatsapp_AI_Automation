@@ -74,8 +74,8 @@ class Settings:
     rate_limit_per_min: int = 20            # inbound messages per number per minute (0 = off)
     verify_mode: str = "off"                # off | last4 | dob: identity check before report details
     verify_valid_days: int = 30
-    template_language: str = "en_US"
-    template_language_hi: str = ""      # language code of the Hindi variant, e.g. "hi" (empty = English only)
+    template_language: str = "en"
+    template_language_hi: str = "hi"    # language code of the Hindi variant (empty = English only)
     template_params: str = ""           # what fills {{1}},{{2}},..: e.g. "name,tests,date" ("" for hello_world)
     typing_indicator: bool = True
     handoff_pause_hours: float = 12.0   # "Talk to the lab" pauses the bot for this chat
@@ -185,8 +185,8 @@ def load_settings() -> Settings:
         rate_limit_per_min=int(_env("RATE_LIMIT_PER_MIN", "20") or 20),
         verify_mode=_env("VERIFY_MODE", "off").lower(),
         verify_valid_days=int(_env("VERIFY_VALID_DAYS", "30") or 30),
-        template_language=_env("TEMPLATE_LANGUAGE", "en_US"),
-        template_language_hi=_env("TEMPLATE_LANGUAGE_HI", ""),
+        template_language=_env("TEMPLATE_LANGUAGE", "en"),
+        template_language_hi=_env("TEMPLATE_LANGUAGE_HI", "hi"),
         template_params=_env("TEMPLATE_PARAMS", ""),
         typing_indicator=_env("TYPING_INDICATOR", "true").lower() in ("1", "true", "yes", "on"),
         handoff_pause_hours=float(_env("HANDOFF_PAUSE_HOURS", "12") or 12),
