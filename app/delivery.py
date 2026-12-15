@@ -1,19 +1,27 @@
-"""Report delivery respecting Meta's 24-hour customer-service window.
+"""Report delivery: the PDF goes out inside the approved template the moment the report is READY.
 
-Window open  (patient messaged us in the last 24h) -> send the PDF document now.
-Window closed                                      -> send the approved template,
-                                                      park the PDF as `pending`;
-                                                      it is sent automatically
-                                                      when the patient replies.
+  report_ready_v1 (Utility template, DOCUMENT header = the PDF, quick replies "Explain my report" /
+  "Talk to the lab") can be sent at any time, so nothing waits for the patient to write first.
+
+  Order on READY:  consent? -> template with PDF (once per report)
+                   -> rejected/failed: alert staff + configured fallback template (text); the PDF then
+                      follows in chat as soon as the patient writes (the only case that waits)
+  Later:  first message / tap from the patient opens the 24h window -> the summary card (once).
+          Not delivered after UNDELIVERED_RETRY_HOURS -> one retry, then a staff alert (`check_undelivered`).
 """
 from __future__ import annotations
 
+import logging
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from app import db
+from app import alerts, audit, consent, db
 from app.config import settings
-from app.whatsapp.client import get_client
+from app.utils import mask_phone
+from app.whatsapp.client import SendResult, get_client
+
+log = logging.getLogger("labbot.delivery")
+OK = ("queued", "sent", "delivered", "read", "dry_run")
 
 
 def caption() -> str:
@@ -27,26 +35,129 @@ def window_open(phone: str) -> bool:
     return bool(last and db.utcnow() - last < timedelta(hours=24))
 
 
-def report_filename(report_date: str | None) -> str:
-    d = re.sub(r"[^0-9A-Za-z\-]", "", report_date or "") or "latest"
-    return f"Report_{d}.pdf"
+def first_name(full: str | None) -> str:
+    """First name only (privacy: the template may be seen by others). Titles dropped."""
+    words = [w for w in re.split(r"\s+", (full or "").strip()) if w]
+    words = [w for w in words if w.rstrip(".").lower() not in ("mr", "mrs", "ms", "miss", "dr", "master", "baby",
+                                                                 "smt", "shri", "kumari")]
+    return words[0].strip(".,").title()[:30] if words else "there"
 
 
-async def deliver_report(phone: str, report_id: str, has_pdf: bool, patient_name: str | None,
-                         report_date: str | None) -> str:
+def _date(report_date: str | None) -> datetime | None:
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%Y", "%d %b %Y"):
+        try:
+            return datetime.strptime((report_date or "").strip()[:11], fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def report_filename(report_date: str | None, patient_name: str | None = None) -> str:
+    """MySmartLab_Report_<FirstName>_<DD-MMM-YYYY>.pdf"""
+    lab = re.sub(r"[^0-9A-Za-z]", "", settings.lab_name) or "Lab"
+    d = _date(report_date)
+    name = re.sub(r"[^0-9A-Za-z]", "", first_name(patient_name)) or "Patient"
+    return f"{lab}_Report_{name}_{d.strftime('%d-%b-%Y') if d else 'latest'}.pdf"
+
+
+def sample_date(report_date: str | None) -> str:
+    d = _date(report_date)
+    return d.strftime("%d %b %Y").lstrip("0") if d else (report_date or "-")
+
+
+def has_stored_pdf(report_id: str) -> bool:
+    return db.col("reports").count_documents({"report_id": report_id, "$or": [{"pdf_size": {"$gt": 0}},
+                                                                            {"pdf": {"$type": "binData"}}]}) > 0
+
+
+def _claim(report_id: str, flag: str) -> bool:
+    return db.col("reports").update_one({"report_id": report_id, flag: {"$ne": True}},
+                                        {"$set": {flag: True}}).modified_count == 1
+
+
+def _unclaim(report_id: str, flag: str) -> None:
+    db.col("reports").update_one({"report_id": report_id}, {"$set": {flag: False}})
+
+
+async def send_report(rep: dict, lang: str) -> str:
+    """Template with the PDF, once per report. Returns a short status for logs/tests."""
+    phone, rid = rep["phone"], rep["report_id"]
+    if not consent.may_message(phone):
+        audit.log("delivery_skipped_no_consent", phone=phone, report_id=rid)
+        await alerts.alert("no_consent", phone, report_id=rid, reason="report ready but no WhatsApp opt-in")
+        return "consent:missing"
+    if not _claim(rid, "template_sent"):
+        return "template:already_sent"
+    has_pdf = has_stored_pdf(rid)
     client = get_client()
-    fname = report_filename(report_date)
-    if window_open(phone):
+    if not settings.report_template_document:  # legacy template without a document header (e.g. hello_world)
+        r = await client.send_fallback_template(phone, rep.get("patient_name"), rid,
+                                                sample_date=sample_date(rep.get("report_date")), hindi=lang == "hi")
+        _record(rid, "legacy_template", r)
+        if r.status not in OK:
+            _unclaim(rid, "template_sent")
+            await alerts.alert("template_failed", phone, report_id=rid, reason=f"{r.error or r.status}"[:300])
+            return f"template:{r.status}"
         if has_pdf:
-            r = await client.send_document(phone, report_id, fname, caption())
-            return f"document:{r.status}"
-        r = await client.send_text(phone, caption(), report_id=report_id)
-        return f"text:{r.status}"
-
-    t = await client.send_template(phone, patient_name, report_id=report_id)
-    if t.status in ("failed", "blocked"):
-        return f"template:{t.status}"
+            db.col("reports").update_one({"report_id": rid}, {"$set": {"pdf_via_chat": True}})
+        return f"template:{r.status},pdf:after_reply"
     if has_pdf:
-        client.queue_pending_document(phone, report_id, fname, caption())
-        return f"template:{t.status},document:pending"
-    return f"template:{t.status}"
+        r = await client.send_report_template(phone, rid, filename=report_filename(rep.get("report_date"),
+                                                                                   rep.get("patient_name")),
+                                              first_name=first_name(rep.get("patient_name")),
+                                              sample_date=sample_date(rep.get("report_date")), lang=lang)
+    else:
+        r = SendResult(0, "failed", client.mode, None, "no PDF stored for this report")
+    _record(rid, "report_template", r)
+    if r.status in OK:
+        audit.log("report_sent", phone=phone, report_id=rid, details={"status": r.status, "outbox_id": r.outbox_id})
+        return f"template:{r.status}"
+    return await _fallback(rep, lang, r)
+
+
+async def _fallback(rep: dict, lang: str, failed: SendResult) -> str:
+    phone, rid = rep["phone"], rep["report_id"]
+    await alerts.alert("template_failed", phone, report_id=rid, reason=f"report template: {failed.error or failed.status}"[:300])
+    if not settings.report_fallback_template:
+        _unclaim(rid, "template_sent")  # nothing was delivered: a later retry may send it
+        return f"template:{failed.status},fallback:not_configured"
+    r = await get_client().send_fallback_template(phone, rep.get("patient_name"), rid,
+                                                  sample_date=sample_date(rep.get("report_date")), hindi=lang == "hi")
+    _record(rid, "fallback_template", r)
+    if r.status not in OK:
+        _unclaim(rid, "template_sent")
+        return f"template:{failed.status},fallback:{r.status}"
+    db.col("reports").update_one({"report_id": rid}, {"$set": {"pdf_via_chat": True}})
+    return f"template:{failed.status},fallback:{r.status}"
+
+
+def _record(report_id: str, what: str, r: SendResult) -> None:
+    db.col("reports").update_one({"report_id": report_id}, {"$set": {
+        f"delivery.{what}": {"outbox_id": r.outbox_id, "status": r.status, "error": r.error, "at": db.utcnow()}}})
+
+
+# ------------------------------------------------------ undelivered watch ---
+
+async def check_undelivered(now: datetime | None = None) -> dict:
+    """Report templates still not delivered after UNDELIVERED_RETRY_HOURS: retry once, then alert staff."""
+    now = now or db.utcnow()
+    cutoff = now - timedelta(hours=settings.undelivered_retry_hours)
+    out = {"retried": 0, "flagged": 0}
+    rows = db.col("outbox").find({"kind": "template", "pdf_report_id": {"$ne": None},
+                                  "status": {"$in": ["sent", "failed", "queued"]}, "created_at": {"$lt": cutoff},
+                                  "undelivered_handled": {"$ne": True}})
+    for row in list(rows):
+        db.col("outbox").update_one({"_id": row["_id"]}, {"$set": {"undelivered_handled": True}})
+        rid, phone = row["pdf_report_id"], row["phone"]
+        rep = db.col("reports").find_one({"report_id": rid}, {"retry_count": 1, "patient_name": 1, "report_date": 1,
+                                                             "phone": 1, "report_id": 1})
+        if rep and not rep.get("retry_count"):
+            db.col("reports").update_one({"report_id": rid}, {"$set": {"retry_count": 1, "template_sent": False}})
+            db.col("outbox").update_one({"_id": row["_id"]}, {"$set": {"status": "superseded"}})
+            log.info("retrying undelivered report %s for %s", rid, mask_phone(phone))
+            await send_report(rep, "en")
+            out["retried"] += 1
+        else:
+            await alerts.alert("undelivered", phone, report_id=rid, reason="report not delivered after a retry")
+            out["flagged"] += 1
+    return out

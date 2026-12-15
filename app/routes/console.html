@@ -82,6 +82,7 @@ h2{font-size:17px;margin:0;font-weight:700}.hint{color:var(--muted);font-size:13
  <form id="f">
   <label class="lbl" for="phone">Patient WhatsApp number</label>
   <div class="phone"><div class="cc">+91</div><input id="phone" class="inp" type="tel" placeholder="98765 43210" autocomplete="off" required></div>
+  <label class="consent"><input id="optin" type="checkbox"> Patient agreed to receive reports on WhatsApp</label>
   <label class="lbl" for="name">Patient name <span>(optional)</span></label>
   <input id="name" class="inp" type="text" placeholder="e.g. Rajesh Kumar">
   <details class="doc" id="docbox"><summary><span data-i="steth"></span>Doctor &amp; hospital <span class="opt">(optional)</span><span class="sp"></span><span class="chev" data-i="chev-down"></span></summary>
@@ -197,6 +198,7 @@ $('f').onsubmit=async e=>{
  if(!file){result('err',[['x','Please choose the report PDF.']]);return}
  if(INFO.mode==='live'&&!confirm('LIVE MODE: this sends a real WhatsApp message to '+fmtPhone(phone)+' and uses your live message budget. Send?'))return;
  const fd=new FormData();fd.append('phone',phone);fd.append('pdf_file',file);
+ if($('optin').checked){fd.append('whatsapp_opt_in','true');fd.append('opt_in_source','lab_console')}
  if($('name').value.trim())fd.append('patient_name',$('name').value.trim());
  const dph=$('docphone').value.replace(/\D/g,'');
  if(dph&&(dph.length<10||dph.length>12)){result('err',[['x','Doctor mobile looks wrong, e.g. 98765 43210.']]);return}

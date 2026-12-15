@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from app import db
 from app.config import settings
 from app.reports import pipeline
-from app.retention import cleanup, daily_cleanup_loop
+from app.retention import cleanup, daily_cleanup_loop, undelivered_loop
 from app.routes import admin, console, ingest, simulator, webhook
 from app.utils import mask_phone, setup_logging
 
@@ -28,6 +28,7 @@ async def lifespan(app: FastAPI):
                            f"{type(e).__name__}. Is MongoDB running?") from e
     cleanup()
     task = asyncio.create_task(daily_cleanup_loop())
+    watch = asyncio.create_task(undelivered_loop())
     from app.conversation import requeue_unfinished
     requeued = requeue_unfinished()  # messages received but not answered before a restart
     if requeued:
@@ -38,15 +39,18 @@ async def lifespan(app: FastAPI):
     log.info("WHATSAPP_MODE=%s | Claude model=%s (key %s) | MongoDB db=%s | live allowed=%s",
              settings.whatsapp_mode, settings.llm_model, "set" if settings.llm_enabled else "MISSING",
              settings.mongodb_db, [mask_phone(n) for n in settings.live_allowed_numbers])
-    if settings.report_ready_template == "hello_world":
-        # TODO(go-live): create + get approval for the Utility template in docs/whatsapp_templates.md,
-        # then set REPORT_READY_TEMPLATE=report_ready_v1, TEMPLATE_PARAMS=name,tests,date in .env
-        log.warning("REPORT_READY_TEMPLATE is Meta's demo 'hello_world': patients outside the 24h window get a "
-                    "demo greeting. Set the approved Utility template (docs/whatsapp_templates.md).")
+    if not settings.report_template_document:
+        log.warning("REPORT_READY_TEMPLATE=%s has no PDF header: the PDF waits until the patient writes. Submit "
+                    "templates/report_ready_v1.json (docs/template_submission.md), then set "
+                    "REPORT_READY_TEMPLATE=report_ready_v1 and TEMPLATE_LANGUAGE=en.", settings.report_ready_template)
+    if not settings.report_fallback_template:
+        log.warning("REPORT_FALLBACK_TEMPLATE is not set: if the report template is paused or rejected, staff are "
+                    "alerted but no fallback message is sent.")
     if settings.whatsapp_mode == "live":
         log.warning("LIVE MODE: real WhatsApp messages will be sent (budget %d)", settings.live_message_budget)
     yield
     task.cancel()
+    watch.cancel()
     from app.infra.http import close_all
     from app.infra.queue import get_queue
     try:

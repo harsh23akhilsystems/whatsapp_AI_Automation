@@ -51,7 +51,12 @@ class Settings:
     whatsapp_verify_token: str = "my-verify-token"
     whatsapp_api_version: str = "v21.0"
     whatsapp_graph_base: str = "https://graph.facebook.com"
-    report_ready_template: str = "hello_world"
+    report_ready_template: str = "report_ready_v1"
+    report_template_document: bool = True   # the template has a DOCUMENT header carrying the PDF
+    report_fallback_template: str = ""      # approved text-only template used if the main one fails
+    whatsapp_app_id: str = ""               # only for scripts/submit_templates.py
+    undelivered_retry_hours: float = 6.0    # template not delivered after this -> retry once, then staff
+    consent_required: bool = True           # proactive messages only to numbers that opted in
     template_language: str = "en_US"
     template_language_hi: str = ""      # language code of the Hindi variant, e.g. "hi" (empty = English only)
     template_params: str = ""           # what fills {{1}},{{2}},..: e.g. "name,tests,date" ("" for hello_world)
@@ -140,7 +145,12 @@ def load_settings() -> Settings:
         whatsapp_verify_token=_env("WHATSAPP_VERIFY_TOKEN", "my-verify-token"),
         whatsapp_api_version=_env("WHATSAPP_API_VERSION", "v21.0"),
         whatsapp_graph_base=_env("WHATSAPP_GRAPH_BASE", "https://graph.facebook.com"),
-        report_ready_template=_env("REPORT_READY_TEMPLATE", "hello_world"),
+        report_ready_template=_env("REPORT_READY_TEMPLATE", "report_ready_v1"),
+        report_template_document=_bool("REPORT_TEMPLATE_DOCUMENT", _env("REPORT_READY_TEMPLATE", "report_ready_v1") != "hello_world"),
+        report_fallback_template=_env("REPORT_FALLBACK_TEMPLATE", ""),
+        whatsapp_app_id=_env("WHATSAPP_APP_ID", ""),
+        undelivered_retry_hours=float(_env("UNDELIVERED_RETRY_HOURS", "6") or 6),
+        consent_required=_bool("CONSENT_REQUIRED", True),
         template_language=_env("TEMPLATE_LANGUAGE", "en_US"),
         template_language_hi=_env("TEMPLATE_LANGUAGE_HI", ""),
         template_params=_env("TEMPLATE_PARAMS", ""),

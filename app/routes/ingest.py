@@ -13,7 +13,7 @@ from bson.binary import Binary
 from fastapi import APIRouter, Header, HTTPException, Request
 from pymongo.errors import DuplicateKeyError
 
-from app import db
+from app import audit, consent, db
 from app.config import settings
 from app.db import utcnow
 from app.flow import deliver_on_ready
@@ -91,6 +91,8 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
     report_date = (data.get("report_date") or None)
     doctor = {k: str(data.get(k) or "").strip()[:120] for k in ("doctor_name", "doctor_phone", "hospital_name")}
     doctor["hospital_address"] = str(data.get("hospital_address") or "").strip()[:300]
+    opt_in = str(data.get("whatsapp_opt_in") or "").strip().lower()  # captured at registration / billing
+    opt_in_source = str(data.get("opt_in_source") or "lab_registration").strip()[:60]
     if doctor["doctor_phone"]:
         dp = normalize_phone(doctor["doctor_phone"])
         dp = "91" + dp if len(dp) == 10 else dp
@@ -154,6 +156,14 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         {"$setOnInsert": {"created_at": now, "last_inbound_at": None, **({} if patient_name else {"name": None})},
          **({"$set": {"name": patient_name}} if patient_name else {})},
         upsert=True)
+    if opt_in in ("1", "true", "yes", "on", "y"):
+        if consent.status(phone) == "out" and opt_in_source != "patient_request":
+            audit.log("consent_in_ignored", phone=phone, actor="lab_upload",
+                      details={"why": "patient opted out on WhatsApp; only the patient can opt back in"})
+        else:
+            consent.record(phone, "in", opt_in_source, actor="lab_upload")
+    elif opt_in in ("0", "false", "no", "off", "n"):
+        consent.record(phone, "out", opt_in_source, actor="lab_upload")
     try:
         db.insert("reports", {"report_id": report_id, "phone": phone, "patient_name": patient_name,
                               "report_date": report_date, "test_names": test_names,

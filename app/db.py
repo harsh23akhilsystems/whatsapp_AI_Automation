@@ -1,4 +1,4 @@
-"""MongoDB storage (pymongo). Everything the bot keeps lives in these 9 collections:
+"""MongoDB storage (pymongo). Everything the bot keeps lives in these 10 collections:
 
 patients       {_id: phone, name, last_inbound_at, created_at}
 reports        {_id: int, report_id (unique), phone, patient_name, report_date, test_names, raw_text,
@@ -13,6 +13,8 @@ handoffs       {_id: int, phone, reason, resolved, created_at}
 ai_usage       {_id: int, phone, purpose, model, prompt_tokens, completion_tokens, created_at}
 error_log      {_id: int, source, message, created_at}
 processed_ids  {_id: inbound WhatsApp message id, created_at}          (idempotency)
+audit_log      {_id: int, action, phone, report_id, actor, details, created_at}   (DPDP access/consent/
+               critical-alert/delivery/deletion trail; no report values or message text)
 counters       {_id: collection name, seq}                             (auto-increment ids)
                {_id: "live_budget", used, updated_at}                  (persistent live-send counter)
 
@@ -105,7 +107,9 @@ def init_db() -> None:
     col("outbox").create_index("status")
     col("outbox").create_index("created_at")
     col("handoffs").create_index([("phone", ASCENDING), ("resolved", ASCENDING)])
-    for name in ("patients", "processed_ids", "ai_usage", "error_log", "handoffs"):
+    col("audit_log").create_index([("phone", ASCENDING), ("_id", DESCENDING)])
+    col("audit_log").create_index("action")
+    for name in ("patients", "processed_ids", "ai_usage", "error_log", "handoffs", "audit_log"):
         col(name).create_index("created_at")
     col("counters").update_one({"_id": BUDGET_ID}, {"$setOnInsert": {"used": 0, "updated_at": utcnow()}}, upsert=True)
 

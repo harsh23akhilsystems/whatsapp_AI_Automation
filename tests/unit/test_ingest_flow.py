@@ -35,25 +35,26 @@ async def test_ingest_pdf_closed_window_then_reply_flushes(client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["mode"] == "mock" and body["parse_status"] == "rule_based" and body["tests_found"] == 10
-    assert body["delivery_status"] == "template:sent,document:pending"
-    assert _outs() == [("template", "sent"), ("document", "pending")]
+    assert body["delivery_status"] == "template:sent"  # PDF inside the template, at once
+    assert _outs() == [("template", "sent")]
+    tpl = db.col("outbox").find_one({"kind": "template"})["payload"]["template"]
+    header = tpl["components"][0]["parameters"][0]["document"]
+    assert tpl["name"] == "report_ready_v1" and header["filename"].startswith("TestLab_Report_")  # LAB_NAME=Test Lab
     (rep,) = docs("reports", {"report_id": "RPT-T1"})
     assert bytes(rep.pdf).startswith(b"%PDF") and rep.pdf_size == len(rep.pdf) and "Hemoglobin" in rep.raw_text
 
     r = await client.post("/simulator/send", json={"phone": P, "text": "hi"})
     out = r.json()["outbox"]
-    assert [o["kind"] for o in out] == ["document", "interactive"]  # "hi" -> the summary is the answer
-    assert out[0]["filename"] == "Report_2026-12-09.pdf" and out[0]["media_url"]
-    assert "report" in out[0]["text"] and "is ready" in out[1]["text"] and "🟢" in out[1]["text"]
-    assert ("document", "superseded") in _outs()
+    assert [o["kind"] for o in out] == ["interactive"]  # "hi" -> the summary is the answer
+    assert "is ready" in out[0]["text"] and "🟢" in out[0]["text"]
 
 
 async def test_ingest_open_window_sends_document_directly(client):
     db.col("patients").insert_one({"_id": P, "name": None, "last_inbound_at": utcnow() - timedelta(hours=2),
                                    "created_at": utcnow()})
     r = await _ingest(client)
-    assert r.json()["delivery_status"] == "document:sent,summary:sent"
-    assert _outs() == [("document", "sent"), ("interactive", "sent")]
+    assert r.json()["delivery_status"] == "template:sent,summary:sent"
+    assert _outs() == [("template", "sent"), ("interactive", "sent")]
     r2 = await client.post("/simulator/send", json={"phone": P, "text": "Get my report"})
     assert [o["kind"] for o in r2.json()["outbox"]] == ["interactive"]  # PDF is never sent twice
     assert "already in this chat" in r2.json()["outbox"][0]["text"]

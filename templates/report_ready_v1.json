@@ -1,0 +1,37 @@
+{
+  "_comment": "Meta Message Template API bodies (one per language). Category UTILITY: transactional only, no offers. Submit with scripts/submit_templates.py or by hand (docs/template_submission.md). header_handle is filled in by the script after uploading templates/sample_report.pdf.",
+  "templates": [
+    {
+      "name": "report_ready_v1",
+      "language": "en",
+      "category": "UTILITY",
+      "components": [
+        {"type": "HEADER", "format": "DOCUMENT", "example": {"header_handle": ["<FILLED_BY_SCRIPT>"]}},
+        {"type": "BODY",
+         "text": "Hi {{1}}, your My Smart Lab report for sample collected on {{2}} is ready. 📄\nReport ID: {{3}}\nTap below if you have any questions about your results.",
+         "example": {"body_text": [["Asha", "14 Dec 2026", "MSL-102938"]]}},
+        {"type": "FOOTER", "text": "My Smart Lab"},
+        {"type": "BUTTONS", "buttons": [
+          {"type": "QUICK_REPLY", "text": "Explain my report"},
+          {"type": "QUICK_REPLY", "text": "Talk to the lab"}
+        ]}
+      ]
+    },
+    {
+      "name": "report_ready_v1",
+      "language": "hi",
+      "category": "UTILITY",
+      "components": [
+        {"type": "HEADER", "format": "DOCUMENT", "example": {"header_handle": ["<FILLED_BY_SCRIPT>"]}},
+        {"type": "BODY",
+         "text": "नमस्ते {{1}}, {{2}} को लिए गए सैंपल की आपकी My Smart Lab रिपोर्ट तैयार है। 📄\nरिपोर्ट ID: {{3}}\nअपने रिज़ल्ट के बारे में कोई सवाल हो तो नीचे टैप करें।",
+         "example": {"body_text": [["आशा", "14 Dec 2026", "MSL-102938"]]}},
+        {"type": "FOOTER", "text": "My Smart Lab"},
+        {"type": "BUTTONS", "buttons": [
+          {"type": "QUICK_REPLY", "text": "रिपोर्ट समझाइए"},
+          {"type": "QUICK_REPLY", "text": "लैब से बात करें"}
+        ]}
+      ]
+    }
+  ]
+}

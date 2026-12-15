@@ -58,10 +58,12 @@ def text_payload(to: str, body: str) -> dict:
 
 
 def template_payload(to: str, patient_name: str | None = None, *, tests: str = "", sample_date: str = "",
-                     hindi: bool = False) -> dict:
-    """Report-ready template. TEMPLATE_PARAMS lists what fills {{1}}, {{2}}, ... e.g. "name,tests,date"."""
+                     hindi: bool = False, name: str = "") -> dict:
+    """Text-only template (the configured fallback, REPORT_FALLBACK_TEMPLATE). TEMPLATE_PARAMS lists what fills
+    {{1}}, {{2}}, ... e.g. "name,tests,date"."""
     lang = settings.template_language_hi if (hindi and settings.template_language_hi) else settings.template_language
-    tpl: dict = {"name": settings.report_ready_template, "language": {"code": lang}}
+    tpl: dict = {"name": name or settings.report_fallback_template or settings.report_ready_template,
+                 "language": {"code": lang}}
     names = [p.strip() for p in settings.template_params.split(",") if p.strip()]
     if not names and settings.template_has_name_param:
         names = ["name"]
@@ -72,6 +74,34 @@ def template_payload(to: str, patient_name: str | None = None, *, tests: str = "
                                                             for n in names]}]
     return {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to,
             "type": "template", "template": tpl}
+
+
+def report_template_payload(to: str, *, first_name: str, sample_date: str, report_id: str, filename: str,
+                            lang: str = "en", media_id: str = "<MEDIA_ID_FROM_UPLOAD>") -> dict:
+    """report_ready_v1: the PDF in the DOCUMENT header, {{1}} first name, {{2}} sample date, {{3}} report ID,
+    quick replies "Explain my report" (payload summary) and "Talk to the lab" (payload talk_lab)."""
+    code = settings.template_language_hi if lang == "hi" and settings.template_language_hi else settings.template_language
+    comps: list[dict] = []
+    if settings.report_template_document:
+        comps.append({"type": "header", "parameters": [
+            {"type": "document", "document": {"id": media_id, "filename": filename}}]})
+    comps.append({"type": "body", "parameters": [{"type": "text", "text": _cut(v, 60) or "-"}
+                                                 for v in (first_name, sample_date, report_id)]})
+    for i, payload in enumerate(("summary", "talk_lab")):
+        comps.append({"type": "button", "sub_type": "quick_reply", "index": str(i),
+                      "parameters": [{"type": "payload", "payload": payload}]})
+    return {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "template",
+            "template": {"name": settings.report_ready_template, "language": {"code": code}, "components": comps}}
+
+
+def template_document(p: dict) -> dict | None:
+    """The DOCUMENT header parameter of a template payload, if any."""
+    for c in (p.get("template") or {}).get("components") or []:
+        if c.get("type") == "header":
+            for prm in c.get("parameters") or []:
+                if prm.get("type") == "document":
+                    return prm["document"]
+    return None
 
 
 def document_payload(to: str, media_id: str, filename: str, caption: str) -> dict:
@@ -118,6 +148,9 @@ def validate_payload(p: dict) -> None:
         tpl = p.get("template") or {}
         if not tpl.get("name") or not (tpl.get("language") or {}).get("code"):
             raise ValueError("template.name and template.language.code are required")
+        doc = template_document(p)
+        if doc is not None and not str(doc.get("filename", "")).lower().endswith(".pdf"):
+            raise ValueError("template document header filename should end with .pdf")
     elif t == "document":
         doc = p.get("document") or {}
         if not (doc.get("id") or doc.get("link")):

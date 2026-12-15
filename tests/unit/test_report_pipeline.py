@@ -179,7 +179,7 @@ async def test_18_page_report_end_to_end_upload_background_and_chat(client, fake
     assert not db.col("outbox").count_documents({})
 
     await pipeline.drain()
-    assert {o["kind"] for o in db.col("outbox").find()} == {"template", "document"}  # template + PDF parked
+    assert {o["kind"] for o in db.col("outbox").find()} == {"template"}  # the PDF goes inside the template
     rep = db.col("reports").find_one({"report_id": "RPT-18"})
     assert rep["extraction"]["status"] == "completed" and rep["extraction"]["processed_pages"] == 18
     assert len(rep["structured"]["tests"]) == 18 and rep["parse_status"] == "ok"

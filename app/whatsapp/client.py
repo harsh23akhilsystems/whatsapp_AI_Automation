@@ -11,6 +11,7 @@ do not create a message and are not counted.
 """
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -143,14 +144,18 @@ class WhatsAppClient:
             return await self._dry_run(oid, kind, phone, payload, endpoint)
 
         # ---- live
-        if kind == "document" and pdf_report_id:
+        tdoc = T.template_document(payload) if kind == "template" else None
+        if pdf_report_id and (kind == "document" or tdoc is not None):
             try:
-                fname = (payload.get("document") or {}).get("filename") or "Report.pdf"
-                media_id = await self._upload_media(pdf_report_id, fname)
+                doc = payload.get("document") or tdoc or {}
+                media_id = await self._upload_media(pdf_report_id, doc.get("filename") or "Report.pdf")
             except Exception as e:  # noqa: BLE001
                 record_error("whatsapp", f"media upload failed: {type(e).__name__}: {str(e)[:200]}")
                 return self._finish(oid, "failed", error=f"media upload failed: {e}")
-            payload = dict(payload, document=dict(payload["document"], id=media_id))
+            if tdoc is not None:
+                payload = json.loads(json.dumps(payload).replace('"<MEDIA_ID_FROM_UPLOAD>"', json.dumps(media_id)))
+            else:
+                payload = dict(payload, document=dict(payload["document"], id=media_id))
         if not _reserve_budget():  # race-safe second check
             record_error("whatsapp", "LIVE_MESSAGE_BUDGET exhausted (race); downgraded to dry_run")
             return await self._dry_run(oid, kind, phone, payload, endpoint)
@@ -176,13 +181,13 @@ class WhatsAppClient:
         request = {"method": "POST", "url": endpoint,
                    "headers": {"Authorization": "Bearer <WHATSAPP_TOKEN>", "Content-Type": "application/json"},
                    "json": payload}
-        if kind == "document":
+        if kind == "document" or T.template_document(payload) is not None:
             request = {
                 "step1_upload_media": {
                     "method": "POST", "url": f"{self._base()}/media",
                     "headers": {"Authorization": "Bearer <WHATSAPP_TOKEN>"},
                     "multipart": {"messaging_product": "whatsapp", "type": "application/pdf",
-                                  "file": (payload.get("document") or {}).get("filename")},
+                                  "file": (payload.get("document") or T.template_document(payload) or {}).get("filename")},
                 },
                 "step2_send_message": request,
             }
@@ -225,6 +230,26 @@ class WhatsAppClient:
         return await self._dispatch(phone, "template", p, f"template:{settings.report_ready_template}",
                                     report_id=report_id)
 
+    async def send_report_template(self, phone: str, report_id: str, *, filename: str, first_name: str,
+                                   sample_date: str, lang: str = "en") -> SendResult:
+        """report_ready_v1 with the PDF attached in its header - at most once per report and phone."""
+        done = pdf_already_sent(phone, report_id)
+        if done:
+            return SendResult(done["_id"], done["status"], done.get("mode", self.mode), done.get("wa_message_id"),
+                              "already sent")
+        p = T.report_template_payload(phone, first_name=first_name, sample_date=sample_date, report_id=report_id,
+                                      filename=filename, lang=lang)
+        pdf = report_id if settings.report_template_document else None
+        return await self._dispatch(phone, "template", p, f"template:{settings.report_ready_template}",
+                                    pdf_report_id=pdf, report_id=report_id)
+
+    async def send_fallback_template(self, phone: str, patient_name: str | None, report_id: str, *,
+                                     sample_date: str = "", hindi: bool = False) -> SendResult:
+        name = settings.report_fallback_template or settings.report_ready_template
+        p = T.template_payload(phone, patient_name, sample_date=sample_date, hindi=hindi, name=name)
+        return await self._dispatch(phone, "template", p, f"template:{name}",
+                                    report_id=report_id)
+
     async def send_document(self, phone: str, report_id: str, filename: str, caption: str) -> SendResult:
         """Send the PDF stored with `report_id` in MongoDB - at most once per report and phone."""
         done = pdf_already_sent(phone, report_id)
@@ -233,28 +258,6 @@ class WhatsAppClient:
                               "already sent")
         p = T.document_payload(phone, "<MEDIA_ID_FROM_UPLOAD>", filename, caption)
         return await self._dispatch(phone, "document", p, caption, pdf_report_id=report_id, report_id=report_id)
-
-    def queue_pending_document(self, phone: str, report_id: str, filename: str, caption: str) -> int:
-        existing = db.col("outbox").find_one({"phone": phone, "kind": "document", "pdf_report_id": report_id,
-                                              "status": {"$nin": ["failed", "blocked", "superseded"]}}, {"_id": 1})
-        if existing:
-            return existing["_id"]
-        p = T.document_payload(phone, "<MEDIA_ID_FROM_UPLOAD>", filename, caption)
-        return self._new_outbox(phone, "document", p, caption, report_id, report_id, status="pending")
-
-    async def flush_pending(self, phone: str) -> list[SendResult]:
-        """Send documents that were waiting for the 24h window to open."""
-        pending = []
-        for r in list(db.col("outbox").find({"phone": phone, "status": "pending"}).sort("_id", 1)):
-            # claim each row atomically so two webhooks arriving together can't both send it
-            if db.col("outbox").update_one({"_id": r["_id"], "status": "pending"},
-                                           {"$set": {"status": "superseded", "updated_at": utcnow()}}).modified_count:
-                pending.append((r.get("pdf_report_id"), r.get("payload") or {}, r.get("text", "")))
-        results = []
-        for rid, payload, caption in pending:
-            filename = (payload.get("document") or {}).get("filename", "Report.pdf")
-            results.append(await self.send_document(phone, rid, filename, caption))
-        return results
 
     async def mark_read(self, wa_message_id: str, typing: bool = False) -> None:
         """Blue ticks (+ optional typing indicator). Live mode only; not a message, never uses the budget."""
@@ -282,7 +285,8 @@ class _Borrowed:
 
 def pdf_already_sent(phone: str, report_id: str) -> dict | None:
     """The outbox row of this report's PDF to this phone if it was sent (or is being sent)."""
-    return db.col("outbox").find_one({"phone": phone, "kind": "document", "pdf_report_id": report_id,
+    return db.col("outbox").find_one({"phone": phone, "kind": {"$in": ["document", "template"]},
+                                      "pdf_report_id": report_id,
                                       "status": {"$in": ["queued", "sent", "delivered", "read", "dry_run"]}},
                                      {"_id": 1, "status": 1, "mode": 1, "wa_message_id": 1})
 

@@ -27,8 +27,8 @@ async def test_upload_then_chat_flow(client, fake_llm, sample_pdf):
     j = (await client.get(f"/console/chat/{P}", headers=AH)).json()
     assert j["patient_name"] == "Asha" and len(j["reports"]) == 1
     kinds = [(i["dir"], i["kind"]) for i in j["items"]]
-    assert ("out", "document") in kinds and ("in", "text") in kinds and kinds[-1] in (("out", "text"), ("out", "interactive"))
-    doc = next(i for i in j["items"] if i["kind"] == "document" and i["has_pdf"])
+    assert ("out", "template") in kinds and ("in", "text") in kinds and kinds[-1] in (("out", "text"), ("out", "interactive"))
+    doc = next(i for i in j["items"] if i["kind"] == "template" and i["has_pdf"])
     m = await client.get(f"/console/media/{doc['id']}", headers=AH)
     assert m.status_code == 200 and m.content.startswith(b"%PDF")
     assert (await client.get(f"/console/chat/{P}", headers=LH | {"X-API-Key": "admin-key"})).status_code == 200

@@ -7,6 +7,7 @@ import logging
 import time
 from dataclasses import dataclass
 
+from app import consent
 from app.ai import guardrails as G
 from app.ai import memory
 from app.ai.answer import MEDIA_REPLY, bot_paused
@@ -58,6 +59,15 @@ def _store_inbound(phone: str, batch: list[Inbound]) -> list[tuple[str, str, str
     return out
 
 
+async def _consent_reply(phone: str, text: str) -> None:
+    from app import flow
+    kind = consent.keyword(text)
+    consent.record(phone, "out" if kind == "stop" else "in", source="whatsapp_keyword")
+    msg = consent.reply(kind, flow.patient_lang(phone))
+    await get_client().send_text(phone, msg)
+    memory.save_message(phone, "out", msg, meta={"kind": f"consent_{kind}"})
+
+
 def _plan(phone: str, g: Group, flushed: bool) -> str:
     """What to do with one group: media | staff | summary_was_answer | answer."""
     from app.understanding.understanding_service import quick_intent
@@ -66,8 +76,10 @@ def _plan(phone: str, g: Group, flushed: bool) -> str:
     if bot_paused(phone) and not G.is_emergency(g.text):
         log.info("staff are handling %s: message stored only", mask_phone(phone))
         return "staff"
-    if flushed and quick_intent(g.text, g.interactive_id) in ("greeting_thanks", "get_report"):
-        return "summary_was_answer"
+    if flushed and quick_intent(g.text, g.interactive_id) in ("greeting_thanks", "get_report", "report_overview"):
+        return "summary_was_answer"  # e.g. "Explain my report" on the template: the summary card is the answer
+    if consent.keyword(g.text):
+        return "consent"
     return "answer"
 
 
@@ -87,6 +99,8 @@ async def _answer_groups(phone: str, groups: list[Group], flushed: bool, trace: 
                 memory.save_message(phone, "out", MEDIA_REPLY, meta={"kind": "media_reply"})
             elif plan == "answer":
                 await deliver(phone, await jobs[i], g.text)
+            elif plan == "consent":
+                await _consent_reply(phone, g.text)
             results.append("answered" if plan == "answer" else plan)
         except Exception as e:  # noqa: BLE001 - every message gets a reply
             log.exception("answer failed for %s", mask_phone(phone))

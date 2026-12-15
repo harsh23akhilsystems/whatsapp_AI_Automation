@@ -39,7 +39,7 @@ def chat(phone: str, x_api_key: str | None = Header(default=None)):
              for m in ins]
     items += [{"dir": "out", "id": o["_id"], "kind": o["kind"], "status": o["status"], "mode": o.get("mode"),
                "text": o.get("text", ""), "error": o.get("error"),
-               "has_pdf": bool(o["kind"] == "document" and o.get("pdf_report_id")),
+               "has_pdf": bool(o["kind"] in ("document", "template") and o.get("pdf_report_id")),
                "ui": interactive_view(o.get("payload")),
                "at": o["created_at"].isoformat()} for o in outs]
     rep = [{"report_id": r["report_id"], "report_date": r.get("report_date"), "parse_status": r.get("parse_status"),
@@ -65,7 +65,8 @@ def recent(x_api_key: str | None = Header(default=None), limit: int = 8):
     for r in db.col("reports").find({}, {"phone": 1, "patient_name": 1, "created_at": 1}).sort("created_at", -1).limit(200):
         if any(o["phone"] == r["phone"] for o in out):
             continue
-        doc = db.col("outbox").find_one({"phone": r["phone"], "kind": "document", "status": {"$ne": "superseded"}},
+        doc = db.col("outbox").find_one({"phone": r["phone"], "kind": {"$in": ["document", "template"]},
+                                         "pdf_report_id": {"$ne": None}, "status": {"$ne": "superseded"}},
                                         {"status": 1}, sort=[("_id", -1)])
         asked = db.col("messages").count_documents({"phone": r["phone"], "direction": "in", "msg_type": "text"})
         pat = db.col("patients").find_one({"_id": r["phone"]}, {"name": 1}) or {}

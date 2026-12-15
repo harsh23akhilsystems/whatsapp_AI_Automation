@@ -102,11 +102,12 @@ async def test_transcript_replay_before_after(client, fake_llm):
     assert [o["kind"] for o in o1] == ["text"] and "Give me a moment" in o1[0]["text"]
     assert await say(client, "hello??") == []  # no repeated "still being read" spam
 
-    # 2. reading finishes -> PDF once + summary card + automatic answer to "what is this"
+    # 2. reading finishes -> template with the PDF + summary card + automatic answer to "what is this"
     finish_reading()
-    assert (await flow.deliver_on_ready("RPT-REAL")).startswith("document:sent,summary:sent")
+    assert (await flow.deliver_on_ready("RPT-REAL")).startswith("template:sent,summary:sent")
     sent = outbox()[1:]
-    assert [o["kind"] for o in sent] == ["document", "interactive", "interactive"]
+    assert [o["kind"] for o in sent] == ["template", "interactive", "interactive"]
+    assert sent[0]["pdf_report_id"] == "RPT-REAL"  # the PDF travels inside the template
     ready, answer = sent[1]["text"], sent[2]["text"]
     assert ready.startswith("Hi Rahul 👋 Your report from 9 Dec is ready.") and "• 9 tests done" in ready
     assert "🟢" in ready and "🔴" in ready and ready.count("not a diagnosis") == 1
@@ -143,7 +144,7 @@ async def test_transcript_replay_before_after(client, fake_llm):
     # whole conversation: one PDF, one disclaimer, no internal words, every message <= ~700 chars
     allout = outbox()
     dump_transcript()
-    assert sum(o["kind"] == "document" for o in allout) == 1
+    assert sum(o["kind"] in ("document", "template") and o.get("pdf_report_id") == "RPT-REAL" for o in allout) == 1
     assert sum("not a diagnosis" in o.get("text", "") for o in allout) == 1
     for o in allout:
         if o["kind"] in ("text", "interactive"):
@@ -253,7 +254,7 @@ async def test_pdf_sent_exactly_once_even_if_ready_fires_twice(fake_llm):
     await flow.deliver_on_ready("RPT-REAL")
     await flow.deliver_on_ready("RPT-REAL")  # e.g. a reprocess or a retry
     kinds = [o["kind"] for o in outbox()]
-    assert kinds.count("document") == 1 and kinds.count("interactive") == 1
+    assert kinds.count("template") == 1 and kinds.count("interactive") == 1 and "document" not in kinds
 
 
 async def test_needs_review_alerts_staff_and_tells_patient_politely(fake_llm):
@@ -266,13 +267,15 @@ async def test_needs_review_alerts_staff_and_tells_patient_politely(fake_llm):
     assert db.col("reports").find_one({"report_id": "RPT-REAL"})["state"] == "needs_review"
 
 
-async def test_template_outside_window_then_pdf_and_summary_on_reply(client, fake_llm):
+async def test_template_with_pdf_at_once_then_summary_on_explain_tap(client, fake_llm):
     seed_picture_report(status="completed", tests=CURRENT)
     finish_reading()
-    assert (await flow.deliver_on_ready("RPT-REAL")) == "template:sent,document:pending"
+    assert (await flow.deliver_on_ready("RPT-REAL")) == "template:sent"  # no waiting for the patient
     assert await flow.deliver_on_ready("RPT-REAL") == "template:already_sent"
-    out = await say(client, "hi")
-    assert [o["kind"] for o in out] == ["document", "interactive"]
+    assert not db.col("outbox").find_one({"status": "pending"})
+    out = await say(client, "Explain my report", type="button", reply_id="summary")
+    assert [o["kind"] for o in out] == ["interactive"] and "is ready" in out[0]["text"]  # the summary card, once
+    assert "document" not in [o["kind"] for o in outbox()]
 
 
 # --------------------------------------------------------- post-processing ---

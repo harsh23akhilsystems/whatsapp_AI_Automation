@@ -32,6 +32,17 @@ def cleanup(days: int | None = None) -> dict:
     return counts
 
 
+async def undelivered_loop(every_s: int = 900) -> None:
+    """Every 15 min: report templates not delivered in time are retried once, then flagged to staff."""
+    from app.delivery import check_undelivered
+    while True:
+        await asyncio.sleep(every_s)
+        try:
+            await check_undelivered()
+        except Exception:  # pragma: no cover
+            log.exception("undelivered check failed")
+
+
 async def daily_cleanup_loop() -> None:
     while True:
         await asyncio.sleep(24 * 3600)

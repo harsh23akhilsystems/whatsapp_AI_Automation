@@ -2,10 +2,11 @@
 
 State per report:  processing  ->  ready  |  needs_review
   - Nothing is sent to the patient while a report is `processing`.
-  - When it becomes ready (or needs review), `deliver_on_ready` sends - inside the 24h window - the PDF
-    (exactly once per report and phone) and then the summary message (exactly once), and answers a
-    question the patient asked while they were waiting. Outside the window it sends the report-ready
-    template once and parks the PDF; `flush_for` sends PDF + summary when the patient replies.
+  - When it becomes ready (or needs review), `deliver_on_ready` sends the approved template with the PDF
+    attached (app/delivery.py) at once - no waiting for the patient. If the patient is chatting right now
+    (24h window open) the summary card follows straight away and a question asked while waiting is answered.
+  - Otherwise the summary card (exactly once) goes when the patient first writes or taps "Explain my report"
+    (`flush_for`).
   - needs_review: the patient gets the PDF and a polite "our team is reviewing" note; staff are alerted.
   - Critical values: staff are alerted for a call-back.
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 import logging
 
 from app import alerts, db
+from app import delivery as D
 from app.ai import guardrails as G
 from app.ai import memory
 from app.ai import replies as R
@@ -79,13 +81,14 @@ async def send_out(phone: str, out: R.Out, *, report_id: str | None = None):
     return await client.send_text(phone, out.text, report_id=report_id)
 
 
-async def _send_bundle(phone: str, rep: dict, lang: str) -> list[str]:
-    """PDF (once) + the ready/needs-review message (once)."""
-    client = get_client()
+async def _send_summary(phone: str, rep: dict, lang: str) -> list[str]:
+    """The ready / needs-review card, exactly once per report (plus the PDF in chat if the template
+    could not carry it: fallback path only)."""
     done: list[str] = []
-    if db.col("reports").count_documents({"report_id": rep["report_id"], "pdf_size": {"$gt": 0}}):
-        r = await client.send_document(phone, rep["report_id"], report_filename(rep.get("report_date")),
-                                       PDF_CAPTION.get(lang, PDF_CAPTION["en"]).format(lab=settings.lab_name))
+    if rep.get("pdf_via_chat") and D.has_stored_pdf(rep["report_id"]):
+        r = await get_client().send_document(phone, rep["report_id"],
+                                             report_filename(rep.get("report_date"), rep.get("patient_name")),
+                                             PDF_CAPTION.get(lang, PDF_CAPTION["en"]).format(lab=settings.lab_name))
         done.append(f"document:{r.status}")
     if _claim(rep["report_id"], "ready_notified"):
         state = report_state(rep)
@@ -113,44 +116,24 @@ async def deliver_on_ready(report_id: str) -> str:
         await alerts.alert("needs_review", phone, report_id=report_id, reason="extraction incomplete")
     elif any(t["severity"] == "critical" for t in enriched(rep)):
         await alerts.alert("critical_value", phone, report_id=report_id, reason="critical value(s)")
-
     lang = patient_lang(phone)
-    if window_open(phone):
-        done = await _send_bundle(phone, rep, lang)
+    done = [await D.send_report(rep, lang)]
+    if window_open(phone) and done[0].startswith("template:") and "already" not in done[0]:
+        done += await _send_summary(phone, load(report_id) or rep, lang)  # the patient is chatting now
         await _answer_waiting_question(phone, rep)
-        return ",".join(done) or "already_sent"
-
-    client = get_client()
-    if not _claim(report_id, "template_sent"):
-        return "template:already_sent"
-    t = await client.send_template(phone, rep.get("patient_name"), report_id=report_id,
-                                   tests=_tests_label(rep), sample_date=R.nice_date(rep.get("report_date")),
-                                   hindi=lang == "hi")
-    if t.status in ("failed", "blocked"):
-        db.col("reports").update_one({"report_id": report_id}, {"$set": {"template_sent": False}})
-        return f"template:{t.status}"
-    client.queue_pending_document(phone, report_id, report_filename(rep.get("report_date")),
-                                  PDF_CAPTION.get(lang, PDF_CAPTION["en"]).format(lab=settings.lab_name))
-    return f"template:{t.status},document:pending"
-
-
-def _tests_label(rep: dict) -> str:
-    cats = list(C.by_category(C.enrich(rep)))
-    return ", ".join(cats[:3]) if cats else "your tests"
+    return ",".join(done)
 
 
 async def flush_for(phone: str) -> bool:
-    """Patient wrote (window open): send any parked PDF + its summary. True if something was sent."""
-    sent = False
-    for row in list(db.col("outbox").find({"phone": phone, "status": "pending", "kind": "document"}).sort("_id", 1)):
-        if not db.col("outbox").update_one({"_id": row["_id"], "status": "pending"},
-                                           {"$set": {"status": "superseded"}}).modified_count:
-            continue
-        rep = load(row.get("pdf_report_id") or "")
+    """The patient wrote (window open): send the summary card of a delivered report they haven't seen yet.
+    True if something was sent."""
+    rows = db.col("reports").find({"phone": phone, "template_sent": True, "ready_notified": {"$ne": True}},
+                                  {"report_id": 1}).sort([("report_date", -1), ("created_at", -1)]).limit(1)
+    for row in list(rows):
+        rep = load(row["report_id"])
         if rep and report_state(rep) != "processing":
-            await _send_bundle(phone, rep, patient_lang(phone))
-            sent = True
-    return sent
+            return bool(await _send_summary(phone, rep, patient_lang(phone)))
+    return False
 
 
 # ---------------------------------------------------- waiting questions ---

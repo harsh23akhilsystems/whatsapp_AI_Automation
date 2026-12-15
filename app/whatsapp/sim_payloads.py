@@ -32,6 +32,8 @@ def inbound_message(phone: str, text: str | None = None, msg_type: str = "text",
     if msg_type == "interactive":  # the patient tapped a reply button or a list row
         key = "list_reply" if reply_kind == "list" else "button_reply"
         msg["interactive"] = {"type": key, key: {"id": reply_id, "title": text or ""}}
+    elif msg_type == "button":  # a quick-reply button on a template message
+        msg["button"] = {"payload": reply_id, "text": text or ""}
     elif msg_type == "text":
         msg["text"] = {"body": text or ""}
     elif msg_type == "image":
