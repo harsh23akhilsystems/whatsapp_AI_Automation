@@ -50,12 +50,12 @@ async def test_text_message_answered(client, fake_llm):
     r = await client.post("/webhook", json=inbound_message(P, "hemoglobin?"))
     assert r.status_code == 200
     outs = _outs(P)
-    assert len(outs) == 1 and "11.2" in outs[0].text and outs[0].kind == "text"
+    assert len(outs) == 1 and "11.2" in outs[0].text and outs[0].kind == "interactive"  # card + buttons
 
 
 async def test_duplicate_message_ignored(client, fake_llm):
     seed_report(P)
-    payload = inbound_message(P, "hello")
+    payload = inbound_message(P, "is my hemoglobin fine")
     await client.post("/webhook", json=payload)
     await client.post("/webhook", json=payload)  # Meta retry
     assert len(_outs(P)) == 1

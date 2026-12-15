@@ -210,3 +210,48 @@ Check or redo a report's reading (admin key):
 curl -H "X-API-Key: $ADMIN_API_KEY" localhost:8001/admin/reports/RPT-xxx/extraction
 curl -X POST -H "X-API-Key: $ADMIN_API_KEY" localhost:8001/admin/reports/RPT-xxx/reprocess   # uses Claude
 ```
+
+## How the assistant talks to patients
+
+**Report lifecycle.** Each report moves through *processing*, then *ready* or *needs review*.
+- Nothing goes to the patient while the report is being read.
+- When it is ready, the patient gets the PDF exactly once, followed by a summary card. The card shows 🟢/🟡/🔴 counts, the one disclaimer, and buttons.
+- If the report can't be read well enough, the patient gets a polite "our team is reviewing it" message, and staff get an alert.
+- A question asked while the report was being read gets one "Ek minute…" reply. The question is answered automatically once the report is ready.
+
+**Who writes each reply.** `app/ai/router.py` decides:
+
+| Patient says | Reply comes from |
+|---|---|
+| "what is this", "summary" | Code: overview of the report |
+| "out of range", "kya gadbad hai" | Code: out-of-range list, by category |
+| "list all the test" | Code: WhatsApp list of test groups, then the tests in a group |
+| "timings", "home collection" | Code: from the `LAB_*` settings |
+| hi / ok / thanks | Code |
+| "Talk to the lab" | Code: staff alert, and the bot pauses for `HANDOFF_PAUSE_HOURS` |
+| Emergency symptoms | Code: `EMERGENCY_NUMBER` plus a staff alert |
+| "vitamin d ka btao" | Code shows the value card (value, range, last time with ⬆️⬇️). The AI adds 2–4 lines of explanation and one tip. |
+| Anything else | The AI, over the structured values only. It never sees raw PDF text or page numbers. |
+
+**Status and severity are computed in code** (`app/reports/catalog.py`), not by the AI:
+- A value out of range by up to `SEVERITY_MILD_PCT`% (default 35) is "slightly" off (🟡). Beyond that it is 🔴.
+- Critical limits are in `config/critical_values.yaml`. **Your pathologist must review them.**
+- A critical value alerts staff, and the patient is told calmly to speak to a doctor today.
+
+**Before any AI reply goes out** (`app/ai/postprocess.py`):
+- References to pages, PDFs and internal processing are removed.
+- Stiff textbook Hindi words are replaced with everyday Hinglish.
+- WhatsApp formatting is applied.
+- Long replies are split into messages of 700 characters or less.
+- Verified contacts are added by code only, and only when they are configured.
+
+**Languages.** Replies follow the patient's latest message: English, Hindi (Devanagari) or casual Hinglish. Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam and Punjabi scripts are answered by the AI in the same script.
+
+**Buttons and lists.**
+- Reply buttons: up to 3, titles of 20 characters or less. Lists: up to 10 rows.
+- They are only used inside the 24-hour window. Outside it, plain text is sent.
+- In the test console the buttons can be clicked, which simulates a patient tap.
+
+**Staff alerts.** Critical values, reports needing review, emergencies and "talk to the lab" requests are stored in `handoffs`, with a `type` field. They show on the admin page and can also be posted to `ALERT_WEBHOOK_URL`. `GET /admin/status` → `assistant` shows counts for the last 7 days: replies by intent, code vs AI answers, safety events and open alerts.
+
+**Template.** See `docs/whatsapp_templates.md` to replace `hello_world` with a Utility template.

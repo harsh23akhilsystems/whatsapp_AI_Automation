@@ -16,7 +16,7 @@ from pymongo.errors import DuplicateKeyError
 from app.config import settings
 from app import db
 from app.db import utcnow
-from app.delivery import deliver_report
+from app.flow import deliver_on_ready
 from app.reports import pipeline
 from app.reports.extract import code_summary, compute_flag
 from app.utils import is_valid_phone, mask_phone, normalize_phone
@@ -118,6 +118,12 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         except pipeline.PdfUnreadable:
             raise HTTPException(422, "the PDF is damaged or protected and could not be opened")
         sha = pipeline.pdf_hash(pdf_bytes)
+        same = db.col("reports").find_one({"phone": phone, "pdf_sha256": sha},
+                                          {"report_id": 1, "extraction.status": 1, "parse_status": 1})
+        if same and not data.get("report_id"):  # the same PDF uploaded again: nothing new to send
+            return {"report_id": same["report_id"], "parse_status": same.get("parse_status"), "duplicate": True,
+                    "extraction_status": (same.get("extraction") or {}).get("status"),
+                    "delivery_status": "duplicate_upload", "mode": settings.whatsapp_mode}
         cached = db.col("reports").find_one(  # same file already read for this patient: reuse, no AI cost
             {"phone": phone, "pdf_sha256": sha, "extraction.status": "completed"},
             {"raw_text": 1, "structured": 1, "parse_status": 1, "extraction": 1, "report_id": 1})
@@ -158,9 +164,11 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
     except DuplicateKeyError:  # same report_id sent twice at the same moment
         raise HTTPException(409, f"report_id {report_id} already ingested")
 
-    if background:
+    if background:  # the patient hears nothing until the report is ready (pipeline calls deliver_on_ready)
         pipeline.schedule(report_id)
-    delivery_status = await deliver_report(phone, report_id, bool(pdf_bytes), patient_name, report_date)
+        delivery_status = "after_processing"
+    else:
+        delivery_status = await deliver_on_ready(report_id)
     log.info("ingested %s for %s (parse=%s, extraction=%s, delivery=%s)", report_id, mask_phone(phone), status,
              extraction.get("status"), delivery_status)
     return {"report_id": report_id, "parse_status": status, "tests_found": len(structured.get("tests", [])),

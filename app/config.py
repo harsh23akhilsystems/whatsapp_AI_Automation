@@ -53,6 +53,15 @@ class Settings:
     whatsapp_graph_base: str = "https://graph.facebook.com"
     report_ready_template: str = "hello_world"
     template_language: str = "en_US"
+    template_language_hi: str = ""      # language code of the Hindi variant, e.g. "hi" (empty = English only)
+    template_params: str = ""           # what fills {{1}},{{2}},..: e.g. "name,tests,date" ("" for hello_world)
+    typing_indicator: bool = True
+    handoff_pause_hours: float = 12.0   # "Talk to the lab" pauses the bot for this chat
+    alert_webhook_url: str = ""         # optional Slack/Teams-style incoming webhook for staff alerts
+    lab_timings: str = ""
+    lab_address: str = ""
+    lab_home_collection: str = ""
+    max_message_chars: int = 700
     template_has_name_param: bool = False
 
     live_message_budget: int = 5
@@ -74,7 +83,7 @@ class Settings:
     extract_retries: int = 2
     extract_chunk_chars: int = 12000
     extract_inline_max_pages: int = 3   # bigger or picture-based reports are read in the background
-    severity_mild_pct: float = 20.0     # out of range by <= this % of the limit -> "slightly out" (yellow)
+    severity_mild_pct: float = 35.0     # out of range by <= this % of the limit -> "slightly out" (yellow)
     doctor_name: str = ""
     doctor_phone: str = ""
     hospital_name: str = ""
@@ -91,7 +100,7 @@ class Settings:
     mongodb_uri: str = "mongodb://127.0.0.1:27017"
     mongodb_db: str = "Whatsapp_AI_Automation"
     mongodb_timeout_ms: int = 5000
-    prompt_version: str = "v4"
+    prompt_version: str = "v5"
     simulator_enabled: bool = True
     log_level: str = "INFO"
 
@@ -126,6 +135,15 @@ def load_settings() -> Settings:
         whatsapp_graph_base=_env("WHATSAPP_GRAPH_BASE", "https://graph.facebook.com"),
         report_ready_template=_env("REPORT_READY_TEMPLATE", "hello_world"),
         template_language=_env("TEMPLATE_LANGUAGE", "en_US"),
+        template_language_hi=_env("TEMPLATE_LANGUAGE_HI", ""),
+        template_params=_env("TEMPLATE_PARAMS", ""),
+        typing_indicator=_env("TYPING_INDICATOR", "true").lower() in ("1", "true", "yes", "on"),
+        handoff_pause_hours=float(_env("HANDOFF_PAUSE_HOURS", "12") or 12),
+        alert_webhook_url=_env("ALERT_WEBHOOK_URL", ""),
+        lab_timings=_env("LAB_TIMINGS", ""),
+        lab_address=_env("LAB_ADDRESS", ""),
+        lab_home_collection=_env("LAB_HOME_COLLECTION", ""),
+        max_message_chars=_int("MAX_MESSAGE_CHARS", 700),
         template_has_name_param=_bool("TEMPLATE_HAS_NAME_PARAM", False),
         live_message_budget=_int("LIVE_MESSAGE_BUDGET", 5),
         live_allowed_numbers=allowed,
@@ -144,7 +162,7 @@ def load_settings() -> Settings:
         extract_retries=_int("EXTRACT_RETRIES", 2),
         extract_chunk_chars=_int("EXTRACT_CHUNK_CHARS", 12000),
         extract_inline_max_pages=_int("EXTRACT_INLINE_MAX_PAGES", 3),
-        severity_mild_pct=float(_env("SEVERITY_MILD_PCT", "20") or 20),
+        severity_mild_pct=float(_env("SEVERITY_MILD_PCT", "35") or 35),
         doctor_name=_env("DOCTOR_NAME", ""),
         doctor_phone=_env("DOCTOR_PHONE", ""),
         hospital_name=_env("HOSPITAL_NAME", ""),
@@ -160,7 +178,7 @@ def load_settings() -> Settings:
         mongodb_uri=_env("MONGODB_URI", "mongodb://127.0.0.1:27017"),
         mongodb_db=_env("MONGODB_DB", "Whatsapp_AI_Automation"),
         mongodb_timeout_ms=int(_env("MONGODB_TIMEOUT_MS", "5000")),
-        prompt_version=_env("PROMPT_VERSION", "v4"),
+        prompt_version=_env("PROMPT_VERSION", "v5"),
         # The simulator triggers real sends in live mode, so it is always off there.
         simulator_enabled=_bool("SIMULATOR_ENABLED", True) and mode != "live",
         log_level=_env("LOG_LEVEL", "INFO"),

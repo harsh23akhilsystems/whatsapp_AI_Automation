@@ -8,7 +8,9 @@ def t(test, value, unit="", ref="", flag="unknown"):
 
 def test_status_and_severity_from_range_not_from_llm_flag():
     a = C.assess(t("Vitamin D 25 Hydroxy", "50.70", "nmol/L", "75 - 250", flag="normal"))  # wrong printed flag
-    assert a["status"] == "low" and a["severity"] == "moderate" and a["marker"] == "🔴"
+    assert a["status"] == "low" and a["severity"] == "mild" and a["marker"] == "🟡"   # 32% below (band 35%)
+    b = C.assess(t("Vitamin D 25 Hydroxy", "30", "nmol/L", "75 - 250"))
+    assert b["severity"] == "moderate" and b["marker"] == "🔴"
     assert C.assess(t("Hemoglobin", "12.5", "g/dL", "13.0 - 17.0"))["marker"] == "🟡"   # 4% below: slight
     assert C.assess(t("Cholesterol Total", "212", "mg/dL", "< 200"))["severity"] == "mild"
     assert C.assess(t("HDL", "38", "mg/dL", "> 40"))["status"] == "low"
@@ -50,4 +52,4 @@ def test_enrich_dedupes_and_adds_previous_trend():
     assert out[0]["previous"] == {"value": "18.2", "unit": "nmol/L", "date": "2026-06-10", "trend": "up"}
     assert "previous" not in out[1]
     c = C.counts(out)
-    assert c == {"total": 2, "normal": 0, "mild": 0, "attention": 2, "unknown": 0, "critical": 0}
+    assert c == {"total": 2, "normal": 0, "mild": 2, "attention": 0, "unknown": 0, "critical": 0}

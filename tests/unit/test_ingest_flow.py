@@ -44,9 +44,9 @@ async def test_ingest_pdf_closed_window_then_reply_flushes(client):
 
     r = await client.post("/simulator/send", json={"phone": P, "text": "hi"})
     out = r.json()["outbox"]
-    assert [o["kind"] for o in out] == ["document", "text"]
+    assert [o["kind"] for o in out] == ["document", "interactive"]  # "hi" -> the summary is the answer
     assert out[0]["filename"] == "Report_2026-12-09.pdf" and out[0]["media_url"]
-    assert "report is ready" in out[0]["text"]
+    assert "report" in out[0]["text"] and "is ready" in out[1]["text"] and "🟢" in out[1]["text"]
     assert ("document", "superseded") in _outs()
 
 
@@ -54,8 +54,11 @@ async def test_ingest_open_window_sends_document_directly(client):
     db.col("patients").insert_one({"_id": P, "name": None, "last_inbound_at": utcnow() - timedelta(hours=2),
                                    "created_at": utcnow()})
     r = await _ingest(client)
-    assert r.json()["delivery_status"] == "document:sent"
-    assert _outs() == [("document", "sent")]
+    assert r.json()["delivery_status"] == "document:sent,summary:sent"
+    assert _outs() == [("document", "sent"), ("interactive", "sent")]
+    r2 = await client.post("/simulator/send", json={"phone": P, "text": "Get my report"})
+    assert [o["kind"] for o in r2.json()["outbox"]] == ["interactive"]  # PDF is never sent twice
+    assert "already in this chat" in r2.json()["outbox"][0]["text"]
 
 
 async def test_expired_window_uses_template(client):

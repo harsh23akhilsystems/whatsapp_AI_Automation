@@ -166,7 +166,7 @@ async def test_18_page_report_end_to_end_upload_background_and_chat(client, fake
     def responder(messages, purpose):
         if purpose == "answer":
             answers.append(messages)
-            return {"reply": "Your TSH is 13.4 uIU/mL, above the range 0.27 - 4.20 (page 9).", "handoff": False,
+            return {"reply": "TSH shows how your thyroid works; yours is high (see page 9).", "handoff": False,
                     "language": "en", "used_tests": ["TSH"], "needs_doctor": False}
         return reader(messages, purpose)
     fake_llm.responder = responder
@@ -175,31 +175,30 @@ async def test_18_page_report_end_to_end_upload_background_and_chat(client, fake
                           files={"pdf_file": ("r.pdf", eighteen_page_pdf(truth), "application/pdf")})
     j = r.json()
     assert r.status_code == 200 and j["extraction_status"] == "pending" and j["total_pages"] == 18
-    assert "document" in j["delivery_status"] or "template" in j["delivery_status"]  # PDF not held back
+    assert j["delivery_status"] == "after_processing"  # nothing goes out before the report is ready
+    assert not db.col("outbox").count_documents({})
 
     await pipeline.drain()
+    assert {o["kind"] for o in db.col("outbox").find()} == {"template", "document"}  # template + PDF parked
     rep = db.col("reports").find_one({"report_id": "RPT-18"})
     assert rep["extraction"]["status"] == "completed" and rep["extraction"]["processed_pages"] == 18
     assert len(rep["structured"]["tests"]) == 18 and rep["parse_status"] == "ok"
 
     ans = await answer_message(A, "What is my TSH?")
-    assert "13.4" in ans.reply
+    assert "13.4" in ans.reply and "page" not in ans.reply.lower()  # value card by code; page words removed
     system, user = answers[-1][0]["content"], answers[-1][-1]["content"]
-    assert "READING STATUS: all 18 pages" in system
-    assert '"test": "Uric Acid", "section": "", "value": "6.1"' in system and '"page": 16' in system  # all values
-    assert "<report_pages>" in user and "[Page 9]" in user and "TSH | 13.4" in user  # retrieved page
-
-    # follow-up without the test name still retrieves the TSH page (conversation context)
-    db.insert("messages", {"phone": A, "direction": "in", "text": "What is my TSH?"})
-    await answer_message(A, "is that bad?")
-    assert "[Page 9]" in answers[-1][-1]["content"]
+    assert '"test": "Uric Acid", "value": "6.1"' in system and '"page"' not in system  # all values, no pages
+    assert "<report_pages>" not in user and "TEST CARDS ARE SHOWN ABOVE YOUR REPLY for: TSH" in user
 
 
 async def test_question_while_report_is_still_being_read(fake_llm):
     db.insert("reports", {"report_id": "RPT-P", "phone": A, "raw_text": "", "structured": {"tests": []},
                           "extraction": {"status": "processing", "total_pages": 18}})
     ans = await answer_message(A, "What is my hemoglobin?")
-    assert "still being read" in ans.reply and "18 pages" in ans.reply
+    assert "Give me a moment" in ans.reply and "page" not in ans.reply.lower()
+    again = await answer_message(A, "hello??")
+    assert again.silent  # the "one moment" note is sent once
+    assert db.col("reports").find_one({"report_id": "RPT-P"})["waiting_question"]["text"] == "What is my hemoglobin?"  # kept over small talk
     assert not [c for c in fake_llm.calls if c["purpose"] == "answer"]
 
 
@@ -300,11 +299,11 @@ async def test_partial_report_tells_ai_which_pages_are_missing(fake_llm, ai_on):
 
     def answer(messages, purpose):
         seen.append(messages[0]["content"])
-        return {"reply": "That part of your report could not be read automatically.", "handoff": False,
+        return {"reply": "I don't see TSH in the results I have; our lab team can check it.", "handoff": False,
                 "language": "en", "used_tests": [], "needs_doctor": True}
     fake_llm.responder = answer
     await answer_message(A, "What is my TSH?")
-    assert "17 of 18 pages were read. Pages 9 could not be read" in seen[-1]
+    assert "a few results of this report may not be listed" in seen[-1] and "page" not in seen[-1].split("NOTE:")[1].split("\n")[0]
 
 
 async def test_missing_reference_ranges_are_not_invented(fake_llm, ai_on):
@@ -395,7 +394,7 @@ async def test_failed_report_gives_honest_message_in_chat(fake_llm):
     db.insert("reports", {"report_id": "RPT-F", "phone": A, "raw_text": "", "structured": {"tests": []},
                           "extraction": {"status": "failed", "total_pages": 18}})
     ans = await answer_message(A, "What does my report show?")
-    assert "couldn't read the test values" in ans.reply and "doctor" in ans.reply
+    assert "team is reviewing your report" in ans.reply and "read" not in ans.reply.lower().replace("ready", "")
     assert not [c for c in fake_llm.calls if c["purpose"] == "answer"]
 
 

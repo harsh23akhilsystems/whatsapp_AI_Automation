@@ -1,7 +1,8 @@
 """AI engine + guardrail behaviour with a fake LLM."""
 from app.ai import memory
 from app.ai.answer import answer_message
-from app.ai.guardrails import DISCLAIMER
+from app.ai.replies import DISCLAIMER_LINE
+DISCLAIMER = DISCLAIMER_LINE["en"]
 from app.ai.llm import LLMError
 from tests.conftest import seed_report
 
@@ -17,12 +18,13 @@ async def test_no_report():
     assert "couldn't find a report" in ans.reply and "Test Lab" in ans.reply
 
 
-async def test_grounded_answer_and_disclaimer_once_per_day(fake_llm):
+async def test_grounded_answer_and_disclaimer_once_per_report(fake_llm):
     seed_report(A)
-    fake_llm.responder = lambda m, p: reply("Your Hemoglobin is 11.2 g/dL (range 13.0 - 17.0), which is low.")
+    fake_llm.responder = lambda m, p: reply("Hemoglobin carries oxygen; yours is a little low.")
     a1 = await answer_message(A, "What is my hemoglobin?")
-    assert "11.2" in a1.reply and a1.reply.endswith(DISCLAIMER)
-    memory.save_message(A, "out", a1.reply, meta={"disclaimer": True})
+    assert a1.reply.startswith("*Hemoglobin* 🟡") and "Your value: *11.2 g/dL*" in a1.reply  # card by code
+    assert a1.reply.endswith(DISCLAIMER) and a1.disclaimer_report
+    memory.save_message(A, "out", a1.reply, meta={"disclaimer": True, "disclaimer_report": a1.disclaimer_report})
     a2 = await answer_message(A, "And is it bad?")
     assert DISCLAIMER not in a2.reply
 
@@ -82,7 +84,10 @@ async def test_llm_error_friendly(fake_llm):
     seed_report(A)
     fake_llm.responder = lambda m, p: LLMError("timeout")
     ans = await answer_message(A, "Is my report ok?")
-    assert "try again in a minute" in ans.reply
+    assert "llm_error" in ans.events and "11.2" in ans.reply  # real values instead of "try again"
+    fake_llm.responder = lambda m, p: LLMError("timeout")
+    ans = await answer_message("919900000019", "hello?")  # nothing to fall back on
+    assert "couldn't find a report" in ans.reply
 
 
 async def test_privacy_only_own_report_in_prompt(fake_llm):
@@ -115,9 +120,9 @@ async def test_commands(fake_llm):
     h = await answer_message(A, "help")
     assert "summary" in h.reply and not fake_llm.calls
     o = await answer_message(A, "old reports")
-    assert "2026-10-12" in o.reply and "2026-12-11" in o.reply
-    await answer_message(A, "summary")
-    assert "summarize" in fake_llm.calls[-1]["messages"][-1]["content"].lower()
+    assert "12 Oct" in o.reply and "11 Dec" in o.reply and "OLD" not in o.reply
+    s = await answer_message(A, "summary")
+    assert "health checkup report" in s.reply and s.buttons and not fake_llm.calls  # built in code
 
 
 async def test_latest_report_is_default_older_for_comparison(fake_llm):
@@ -143,7 +148,7 @@ async def test_reply_length_limit(fake_llm):
     seed_report(A)
     fake_llm.responder = lambda m, p: reply("Your values are explained here. " * 80)
     ans = await answer_message(A, "Explain everything")
-    assert len(ans.reply) <= 900
+    assert 1 < len(ans.parts) <= 4 and all(len(p) <= 700 for p in ans.parts[:-1]) and len(ans.parts[-1]) <= 950
 
 
 async def test_markdown_table_removed(fake_llm):

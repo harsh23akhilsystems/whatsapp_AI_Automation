@@ -528,6 +528,14 @@ async def process_report(report_id: str) -> None:
             "extraction.warnings": [f"Internal error while reading the report ({type(e).__name__})."]}})
         from app.utils import record_error
         record_error("extraction", f"{report_id}: {type(e).__name__}")
+    try:  # send the PDF + summary now (once), and answer a question asked while waiting
+        from app.flow import deliver_on_ready
+        status = await deliver_on_ready(report_id)
+        log.info("report %s delivery after reading: %s", report_id, status)
+    except Exception as e:  # noqa: BLE001
+        log.exception("delivery after reading failed for %s", report_id)
+        from app.utils import record_error
+        record_error("delivery", f"{report_id}: {type(e).__name__}")
 
 
 def schedule(report_id: str) -> None:

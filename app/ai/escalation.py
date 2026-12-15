@@ -124,10 +124,7 @@ def contact_block(kind: str, lang: str, phone: str) -> str:
     if kind == "lab":
         c = lab_contact()
         if not c["phone"]:
-            return _t(lang,
-                      f"Please contact the {c['name']} team directly so they can check your report.",
-                      f"कृपया अपनी रिपोर्ट की जाँच के लिए सीधे {c['name']} की टीम से संपर्क करें।",
-                      f"Please apni report check karwane ke liye seedha {c['name']} team se contact karein.")
+            return ""  # nothing verified to show: the reply itself already guides the patient
         return "\n".join([
             _t(lang, "To check your report, please contact our laboratory team:",
                "रिपोर्ट की जाँच के लिए कृपया हमारी लैब टीम से संपर्क करें:",
@@ -136,14 +133,8 @@ def contact_block(kind: str, lang: str, phone: str) -> str:
             _t(lang, "📞 Contact: ", "📞 संपर्क नंबर: ", "📞 Contact: ") + c["phone"]])
     if kind == "doctor":
         c = doctor_contact(phone)
-        if not (c["name"] or c["phone"]):
-            return _t(lang,
-                      "Verified doctor contact details are not available right now. Please contact your own doctor "
-                      "or healthcare provider directly.",
-                      "डॉक्टर के सत्यापित संपर्क विवरण अभी उपलब्ध नहीं हैं। कृपया सीधे अपने डॉक्टर या स्वास्थ्य "
-                      "सेवा प्रदाता से संपर्क करें।",
-                      "Doctor ke verified contact details abhi available nahi hain. Please seedha apne doctor ya "
-                      "healthcare provider se contact karein.")
+        if not c["phone"]:
+            return ""  # a name without a number is no use; never invent one
         lines = [_t(lang, "Please contact your doctor:", "कृपया अपने डॉक्टर से संपर्क करें:",
                     "Please apne doctor se contact karein:")]
         if c["name"]:

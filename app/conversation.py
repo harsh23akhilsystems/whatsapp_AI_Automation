@@ -7,7 +7,9 @@ import logging
 from pymongo.errors import DuplicateKeyError
 
 from app.ai import memory
-from app.ai.answer import MEDIA_REPLY, answer_message
+from app.ai import guardrails as G
+from app.ai.answer import MEDIA_REPLY, answer_message, bot_paused
+from app.config import settings
 from app import db
 from app.db import utcnow
 from app.utils import is_valid_phone, mask_phone, record_error
@@ -63,43 +65,87 @@ async def process_payload(payload: dict) -> None:
         record_error("webhook", f"{type(e).__name__}: {str(e)[:300]}")
 
 
+def _parse_inbound(msg: dict) -> tuple[str, str, str]:
+    """(text, interactive_id, type). Button/list taps give their title as text and their id."""
+    mtype = msg.get("type", "")
+    if mtype == "text":
+        return ((msg.get("text") or {}).get("body") or "").strip(), "", mtype
+    if mtype == "button":  # quick-reply button on a template
+        b = msg.get("button") or {}
+        return (b.get("text") or "").strip(), (b.get("payload") or "").strip()[:200], mtype
+    if mtype == "interactive":
+        it = msg.get("interactive") or {}
+        r = it.get("button_reply") or it.get("list_reply") or {}
+        return (r.get("title") or "").strip(), (r.get("id") or "").strip()[:200], mtype
+    return "", "", mtype
+
+
 async def handle_message(msg: dict, profile_name: str | None = None) -> None:
-    phone, wa_id, mtype = str(msg.get("from", "")), msg.get("id"), msg.get("type", "")
+    phone, wa_id = str(msg.get("from", "")), msg.get("id")
     if not wa_id or not is_valid_phone(phone):
         return
-    if not mark_processed(wa_id):
+    if not mark_processed(wa_id):  # Meta retries / duplicate deliveries
         log.info("duplicate message %s ignored", wa_id[-8:])
         return
 
+    from app import flow
     client = get_client()
     async with _phone_lock(phone):
         _touch_patient(phone, profile_name)  # opens the 24h window
-        await client.mark_read(wa_id)
-        await client.flush_pending(phone)    # reports waiting for the window
+        await client.mark_read(wa_id, typing=True)
+        flushed = await flow.flush_for(phone)  # a report waiting for the window: PDF + summary now
 
-        if mtype == "text":
-            body = ((msg.get("text") or {}).get("body") or "").strip()
-        elif mtype == "button":  # quick-reply button on a template
-            body = ((msg.get("button") or {}).get("text") or "").strip()
-        elif mtype == "interactive":
-            it = msg.get("interactive") or {}
-            body = ((it.get("button_reply") or it.get("list_reply") or {}).get("title") or "").strip()
-        else:
-            body = ""
-
-        if not body:
+        body, iid, mtype = _parse_inbound(msg)
+        if not body and not iid:
             memory.save_message(phone, "in", f"[{mtype}]", msg_type=mtype or "unknown", wa_message_id=wa_id)
             await client.send_text(phone, MEDIA_REPLY)
             memory.save_message(phone, "out", MEDIA_REPLY, meta={"kind": "media_reply"})
             return
 
-        in_id = memory.save_message(phone, "in", body, wa_message_id=wa_id)
-        ans = await answer_message(phone, body, inbound_id=in_id)
-        if ans.handoff:
-            db.insert("handoffs", {"phone": phone, "reason": body[:500], "resolved": False})
-        res = await client.send_text(phone, ans.reply)
-        memory.save_message(phone, "out", ans.reply, meta={
+        in_id = memory.save_message(phone, "in", body or iid, msg_type="text", wa_message_id=wa_id,
+                                    meta={"interactive_id": iid} if iid else None)
+        if bot_paused(phone) and not G.is_emergency(body):
+            log.info("bot paused for %s (lab team handling); message stored only", mask_phone(phone))
+            return
+        if flushed:
+            from app.ai.router import route
+            if route(body, iid).intent in ("greeting", "thanks", "get_report"):  # the summary just sent is the answer
+                return
+        await respond(phone, body, interactive_id=iid, inbound_id=in_id)
+
+
+async def respond(phone: str, text: str, *, interactive_id: str = "", inbound_id: int | None = None,
+                  after_ready: bool = False) -> None:
+    """Answer one (already stored) inbound message and send the reply message(s)."""
+    from app import flow
+    from app.ai import replies as R
+    client = get_client()
+    ans = await answer_message(phone, text, inbound_id=inbound_id, interactive_id=interactive_id)
+    if ans.handoff and ans.intent != "talk_to_human":  # the AI noticed a request for a person
+        from app import alerts
+        await alerts.alert("human", phone, reason=text[:200])
+    if ans.silent:
+        log.info("no reply for %s (%s)", mask_phone(phone), ",".join(ans.events))
+        return
+    if ans.send_pdf:
+        rep = flow.load(ans.send_pdf) or {}
+        from app.delivery import report_filename
+        lang = ans.language if ans.language in flow.PDF_CAPTION else "en"
+        r = await client.send_document(phone, ans.send_pdf, report_filename(rep.get("report_date")),
+                                       flow.PDF_CAPTION[lang].format(lab=settings.lab_name))
+        memory.save_message(phone, "out", f"[PDF report {ans.send_pdf}]",
+                            meta={"kind": "document", "outbox_id": r.outbox_id})
+        return
+    parts = ans.parts or [ans.reply]
+    for i, part in enumerate(parts):
+        last = i == len(parts) - 1
+        out = R.Out(part, ans.buttons if last else [], ans.list_button if last else "",
+                    ans.sections if last else [])
+        res = await flow.send_out(phone, out)
+        memory.save_message(phone, "out", part, meta={
             "handoff": ans.handoff, "language": ans.language, "used_tests": ans.used_tests,
-            "events": ans.events, "disclaimer": "disclaimer" in ans.events, "outbox_id": res.outbox_id,
-        })
-        log.info("replied to %s (events=%s)", mask_phone(phone), ",".join(ans.events) or "-")
+            "events": ans.events, "intent": ans.intent, "after_ready": after_ready,
+            "disclaimer": "disclaimer" in ans.events and last, "disclaimer_report": ans.disclaimer_report if last else None,
+            "buttons": [b[0] for b in out.buttons], "outbox_id": res.outbox_id})
+    log.info("replied to %s (intent=%s, parts=%d, events=%s)", mask_phone(phone), ans.intent or "-", len(parts),
+             ",".join(ans.events) or "-")
