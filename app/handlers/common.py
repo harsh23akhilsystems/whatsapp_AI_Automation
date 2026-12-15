@@ -30,19 +30,20 @@ def _num(x: str) -> str:
     return re.sub(r"\.0+$|(\.\d*?)0+$", r"\1", x.strip())
 
 
-def range_phrase(t: dict, lang: str) -> str:
+def range_phrase(t: dict, lang: str, with_unit: bool = False) -> str:
     rng = (t.get("reference_range") or "").strip()
+    u = f" {t['unit']}" if with_unit and t.get("unit") else ""
     m = re.match(r"^(<|<=|≤|upto|up to)\s*([\d.]+)", rng, re.I)
     if m:
-        v = _num(m.group(2))
+        v = _num(m.group(2)) + u
         return tr(lang, f"normal below {v}", f"नॉर्मल {v} से कम", f"normal {v} se kam")
     m = re.match(r"^(>|>=|≥)\s*([\d.]+)", rng)
     if m:
-        v = _num(m.group(2))
+        v = _num(m.group(2)) + u
         return tr(lang, f"normal above {v}", f"नॉर्मल {v} से ज़्यादा", f"normal {v} se zyada")
     m = re.match(r"^([\d.]+)\s*[-–to]+\s*([\d.]+)", rng)
     if m:
-        lo, hi = _num(m.group(1)), _num(m.group(2))
+        lo, hi = _num(m.group(1)), _num(m.group(2)) + u
         return tr(lang, f"normal {lo}-{hi}", f"नॉर्मल {lo}-{hi}", f"normal {lo}-{hi}")
     return tr(lang, f"normal {rng}", f"नॉर्मल {rng}", f"normal {rng}") if rng else ""
 

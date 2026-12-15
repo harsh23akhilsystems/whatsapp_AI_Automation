@@ -22,10 +22,9 @@ class ReferenceRange(IntentHandler):
             return await get("clarify").handle(ctx, q)
         lines = []
         for t in tests:
-            rp = c.range_phrase(t, ctx.lang) or c.tr(ctx.lang, "no range printed for this test",
+            rp = c.range_phrase(t, ctx.lang, with_unit=True) or c.tr(ctx.lang, "no range printed for this test",
                                                       "इस टेस्ट की रेंज नहीं दी गई", "is test ki range nahi di gayi")
-            unit = f" {t['unit']}" if t.get("unit") else ""
             yours = c.tr(ctx.lang, "yours", "आपका", "aapka")
-            lines.append(f"• *{c.display(t)}:* {rp}{unit} ({yours} {t['value']} {t['marker']})")
+            lines.append(f"• *{c.display(t)}:* {rp} ({yours} {t['value']} {t['marker']})")
         return Reply("\n".join(lines), c.followup_buttons(tests, ctx.lang), used_tests=[t["test"] for t in tests],
                      intent=self.name)

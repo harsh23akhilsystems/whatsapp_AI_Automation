@@ -35,7 +35,7 @@ async def test_follow_up_uses_the_test_in_focus(fake_llm):
     seed()
     await answer_message(PH, "mera ldl kitna hai")
     ans = await answer_message(PH, "aur ye kitna hona chahiye?")
-    assert ans.intent == "reference_range" and "LDL" in ans.reply and "100 se kam" in ans.reply
+    assert ans.intent == "reference_range" and "LDL" in ans.reply and "100 mg/dL se kam" in ans.reply
 
 
 async def test_test_not_in_report_is_said_plainly(fake_llm):
