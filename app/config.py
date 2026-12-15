@@ -74,6 +74,7 @@ class Settings:
     extract_retries: int = 2
     extract_chunk_chars: int = 12000
     extract_inline_max_pages: int = 3   # bigger or picture-based reports are read in the background
+    severity_mild_pct: float = 20.0     # out of range by <= this % of the limit -> "slightly out" (yellow)
     doctor_name: str = ""
     doctor_phone: str = ""
     hospital_name: str = ""
@@ -143,6 +144,7 @@ def load_settings() -> Settings:
         extract_retries=_int("EXTRACT_RETRIES", 2),
         extract_chunk_chars=_int("EXTRACT_CHUNK_CHARS", 12000),
         extract_inline_max_pages=_int("EXTRACT_INLINE_MAX_PAGES", 3),
+        severity_mild_pct=float(_env("SEVERITY_MILD_PCT", "20") or 20),
         doctor_name=_env("DOCTOR_NAME", ""),
         doctor_phone=_env("DOCTOR_PHONE", ""),
         hospital_name=_env("HOSPITAL_NAME", ""),
