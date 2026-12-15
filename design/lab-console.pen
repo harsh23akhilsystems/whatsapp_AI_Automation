@@ -1,0 +1,1644 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "page",
+      "id": "page",
+      "name": "Page 1",
+      "children": [
+        {
+          "type": "frame",
+          "id": "Eq0aJ",
+          "x": 0,
+          "y": 0,
+          "name": "Lab Console – Report Sent",
+          "clip": true,
+          "width": 1440,
+          "height": 940,
+          "fill": "$bg",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Yw30B",
+              "name": "Header",
+              "width": "fill_container",
+              "fill": "$brand",
+              "gap": 14,
+              "padding": [
+                16,
+                28
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ee5xr",
+                  "name": "Brand",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "uAFK5",
+                      "name": "Brand Icon",
+                      "width": 22,
+                      "height": 22,
+                      "icon": "file-text",
+                      "library": "lucide",
+                      "fill": "#FFFFFF"
+                    },
+                    {
+                      "type": "text",
+                      "id": "tdAtb",
+                      "name": "App Title",
+                      "fill": "#FFFFFF",
+                      "content": "Lab Report → WhatsApp",
+                      "fontFamily": "Inter",
+                      "fontSize": 19,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "wT2rn",
+                  "name": "Mode Badge",
+                  "fill": "#FFFFFF",
+                  "cornerRadius": 99,
+                  "gap": 6,
+                  "padding": [
+                    5,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "tWWum",
+                      "name": "Mode Dot",
+                      "fill": "$accent",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "oX4lL",
+                      "name": "Mode Label",
+                      "fill": "$brand",
+                      "content": "TEST MODE — nothing goes to real phones",
+                      "fontFamily": "Inter",
+                      "fontSize": 12.5,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "kohOg",
+                  "name": "Header Spacer",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "text",
+                  "id": "MqQvG",
+                  "name": "Admin Link",
+                  "fill": "#D9FDD3",
+                  "content": "Admin",
+                  "fontFamily": "Inter",
+                  "fontSize": 13,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "text",
+                  "id": "tYNOS",
+                  "name": "Simulator Link",
+                  "fill": "#D9FDD3",
+                  "content": "Simulator",
+                  "fontFamily": "Inter",
+                  "fontSize": 13,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "AJpIT",
+              "name": "Body",
+              "width": "fill_container",
+              "height": "fill_container",
+              "gap": 22,
+              "padding": [
+                24,
+                32
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n60O8S",
+                  "name": "Send Report Card",
+                  "width": 420,
+                  "height": "fill_container",
+                  "fill": "$card",
+                  "cornerRadius": 14,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#0000001A",
+                    "offset": {
+                      "x": 0,
+                      "y": 1
+                    },
+                    "blur": 3
+                  },
+                  "layout": "vertical",
+                  "padding": 22,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "klGbg",
+                      "name": "Form Title",
+                      "fill": "$text",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Send a report",
+                      "lineHeight": 1.45,
+                      "fontFamily": "Inter",
+                      "fontSize": 17,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "sCaIp",
+                      "name": "Form Hint Wrap",
+                      "width": "fill_container",
+                      "padding": [
+                        4,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "KV4No",
+                          "name": "Form Hint",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Upload the PDF and enter the patient's WhatsApp number. The patient can then ask questions on WhatsApp and the AI answers from this report.",
+                          "lineHeight": 1.45,
+                          "fontFamily": "Inter",
+                          "fontSize": 13
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "urCMQ",
+                      "name": "Patient WhatsApp number Field",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        14,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "zzTaK",
+                          "name": "Patient WhatsApp number Label Row",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "TR5Cn",
+                              "name": "Patient WhatsApp number Label",
+                              "fill": "$text",
+                              "content": "Patient WhatsApp number",
+                              "fontFamily": "Inter",
+                              "fontSize": 13.5,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "LEEdK",
+                          "name": "Phone Row",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "RJZoV",
+                              "name": "Country Code",
+                              "height": 44,
+                              "fill": "#F2F4F7",
+                              "cornerRadius": 10,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "kKWaT",
+                                  "name": "Country Code Label",
+                                  "fill": "$muted",
+                                  "content": "+91",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 15,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ros4B",
+                              "name": "Phone Input",
+                              "width": "fill_container",
+                              "height": 44,
+                              "fill": "$card",
+                              "cornerRadius": 10,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "gap": 8,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "iLzel",
+                                  "name": "Phone Value",
+                                  "fill": "$text",
+                                  "content": "98765 43210",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 15
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "kndjQ",
+                      "name": "Patient name Field",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        14,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "i0A2c",
+                          "name": "Patient name Label Row",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "FLqkP",
+                              "name": "Patient name Label",
+                              "fill": "$text",
+                              "content": "Patient name",
+                              "fontFamily": "Inter",
+                              "fontSize": 13.5,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "anIxX",
+                              "name": "Patient name Optional",
+                              "fill": "$muted",
+                              "content": "(optional)",
+                              "fontFamily": "Inter",
+                              "fontSize": 12
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "mhlV4",
+                          "name": "Name Input",
+                          "width": "fill_container",
+                          "height": 44,
+                          "fill": "$card",
+                          "cornerRadius": 10,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "w0ipeK",
+                              "name": "Name Value",
+                              "fill": "$text",
+                              "content": "Rajesh Kumar",
+                              "fontFamily": "Inter",
+                              "fontSize": 15
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "OZs1H",
+                      "name": "Report PDF Field",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        14,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "nijPb",
+                          "name": "Report PDF Label Row",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "adkH3",
+                              "name": "Report PDF Label",
+                              "fill": "$text",
+                              "content": "Report PDF",
+                              "fontFamily": "Inter",
+                              "fontSize": 13.5,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "S9ftV",
+                          "name": "PDF Drop Zone",
+                          "width": "fill_container",
+                          "fill": "#F3FDF6",
+                          "cornerRadius": 12,
+                          "stroke": "$accent",
+                          "strokeWidth": 2,
+                          "gap": 12,
+                          "padding": [
+                            16,
+                            14
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "AEzG0",
+                              "name": "PDF Icon Tile",
+                              "width": 40,
+                              "height": 40,
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 8,
+                              "stroke": "#D1FADF",
+                              "strokeWidth": 1,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "eI6QB",
+                                  "name": "PDF Icon",
+                                  "width": 20,
+                                  "height": 20,
+                                  "icon": "file-text",
+                                  "library": "lucide",
+                                  "fill": "$bad"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "iLOPa",
+                              "name": "PDF File Meta",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "xDCK2",
+                                  "name": "PDF File Name",
+                                  "fill": "$text",
+                                  "content": "Diabetes_Profile_Rajesh.pdf",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "G2tMVL",
+                                  "name": "PDF File Size",
+                                  "fill": "$muted",
+                                  "content": "84 KB · click to change",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12
+                                }
+                              ]
+                            },
+                            {
+                              "type": "icon",
+                              "id": "VbKSy",
+                              "name": "PDF Ready Check",
+                              "width": 20,
+                              "height": 20,
+                              "icon": "circle-check",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UAK5f",
+                      "name": "Send Button Wrap",
+                      "width": "fill_container",
+                      "padding": [
+                        18,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "g1Mmr1",
+                          "name": "Send Button",
+                          "width": "fill_container",
+                          "height": 48,
+                          "fill": "$accent",
+                          "cornerRadius": 10,
+                          "gap": 8,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "CNsZ5",
+                              "name": "Send Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "send",
+                              "library": "lucide",
+                              "fill": "#064E2B"
+                            },
+                            {
+                              "type": "text",
+                              "id": "c8BSSr",
+                              "name": "Send Label",
+                              "fill": "#064E2B",
+                              "content": "Send to WhatsApp",
+                              "fontFamily": "Inter",
+                              "fontSize": 16,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tMbJb",
+                      "name": "Result Wrap",
+                      "width": "fill_container",
+                      "padding": [
+                        14,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Ysc6x",
+                          "name": "Result Message",
+                          "width": "fill_container",
+                          "fill": "$ok-bg",
+                          "cornerRadius": 10,
+                          "layout": "vertical",
+                          "gap": 6,
+                          "padding": [
+                            12,
+                            14
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "oYllz",
+                              "name": "Result Line",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "c7s0u",
+                                  "name": "Result Icon",
+                                  "width": 16,
+                                  "height": 16,
+                                  "icon": "circle-check",
+                                  "library": "lucide",
+                                  "fill": "$ok"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "hwUux",
+                                  "name": "Result Text",
+                                  "fill": "$ok",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Report read: 4 test values found.",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13.5,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "FYvVU",
+                              "name": "Result Line",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "IJbrU",
+                                  "name": "Result Icon",
+                                  "width": 16,
+                                  "height": 16,
+                                  "icon": "smartphone",
+                                  "library": "lucide",
+                                  "fill": "$ok"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "sPIaU",
+                                  "name": "Result Text",
+                                  "fill": "$ok",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Test mode: the greeting and PDF are shown in the chat as a preview. Nothing was sent to a real phone.",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13.5,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "TRvJ4",
+                      "name": "Recent Sends",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "padding": [
+                        20,
+                        0,
+                        12,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "QGUef",
+                          "name": "Recent Title",
+                          "fill": "$muted",
+                          "content": "RECENTLY SENT",
+                          "fontFamily": "Inter",
+                          "fontSize": 11.5,
+                          "fontWeight": "700",
+                          "letterSpacing": 0.6
+                        },
+                        {
+                          "type": "frame",
+                          "id": "CiMwz",
+                          "name": "Recent Row",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "padding": [
+                            8,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "id": "BOOBB",
+                              "name": "Recent Status Dot",
+                              "fill": "$accent",
+                              "width": 8,
+                              "height": 8
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ifRe7",
+                              "name": "Recent Meta",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 1,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "J9Fu2",
+                                  "name": "Recent Name",
+                                  "fill": "$text",
+                                  "content": "Rajesh Kumar",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13.5,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "YKJu8",
+                                  "name": "Recent Detail",
+                                  "fill": "$muted",
+                                  "content": "+91 98765 43210 · Delivered · 10:42",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12
+                                }
+                              ]
+                            },
+                            {
+                              "type": "icon",
+                              "id": "o9YCs",
+                              "name": "Recent Chevron",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "chevron-right",
+                              "library": "lucide",
+                              "fill": "#98A2B3"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "t0xPP3",
+                          "name": "Recent Row",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "padding": [
+                            8,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "id": "hdFSw",
+                              "name": "Recent Status Dot",
+                              "fill": "#F79009",
+                              "width": 8,
+                              "height": 8
+                            },
+                            {
+                              "type": "frame",
+                              "id": "yldgB",
+                              "name": "Recent Meta",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 1,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "uXNxM",
+                                  "name": "Recent Name",
+                                  "fill": "$text",
+                                  "content": "Priya Sharma",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13.5,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "m103Hw",
+                                  "name": "Recent Detail",
+                                  "fill": "$muted",
+                                  "content": "+91 91234 56780 · Waiting for patient reply",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12
+                                }
+                              ]
+                            },
+                            {
+                              "type": "icon",
+                              "id": "eepRT",
+                              "name": "Recent Chevron",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "chevron-right",
+                              "library": "lucide",
+                              "fill": "#98A2B3"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "d1rW8",
+                          "name": "Recent Row",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "padding": [
+                            8,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "id": "H97P2",
+                              "name": "Recent Status Dot",
+                              "fill": "$accent",
+                              "width": 8,
+                              "height": 8
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Niz7O",
+                              "name": "Recent Meta",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 1,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "dEEnP",
+                                  "name": "Recent Name",
+                                  "fill": "$text",
+                                  "content": "Suresh Iyer",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13.5,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "mDJFf",
+                                  "name": "Recent Detail",
+                                  "fill": "$muted",
+                                  "content": "+91 99887 76655 · Answered 3 questions · 09:15",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12
+                                }
+                              ]
+                            },
+                            {
+                              "type": "icon",
+                              "id": "MbRQc",
+                              "name": "Recent Chevron",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "chevron-right",
+                              "library": "lucide",
+                              "fill": "#98A2B3"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "p6xNj",
+                      "name": "Access Keys Row",
+                      "width": "fill_container",
+                      "stroke": "#EAECF0",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 8,
+                      "padding": [
+                        12,
+                        0,
+                        0,
+                        0
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "B2IEJ",
+                          "name": "Key Icon",
+                          "width": 16,
+                          "height": 16,
+                          "icon": "key-round",
+                          "library": "lucide",
+                          "fill": "$muted"
+                        },
+                        {
+                          "type": "text",
+                          "id": "X9xw1k",
+                          "name": "Keys Label",
+                          "fill": "$muted",
+                          "content": "Access keys saved in this browser",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "EwvPR",
+                          "name": "Keys Spacer",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "icon",
+                          "id": "YerTt",
+                          "name": "Keys Chevron",
+                          "width": 16,
+                          "height": 16,
+                          "icon": "chevron-down",
+                          "library": "lucide",
+                          "fill": "$muted"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "oLVfk",
+                  "name": "Conversation Card",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "fill": "$card",
+                  "cornerRadius": 14,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#0000001A",
+                    "offset": {
+                      "x": 0,
+                      "y": 1
+                    },
+                    "blur": 3
+                  },
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 22,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "yRet8",
+                      "name": "Chat Header",
+                      "width": "fill_container",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "U9ZLDB",
+                          "name": "Avatar",
+                          "width": 42,
+                          "height": 42,
+                          "fill": "#D1FADF",
+                          "cornerRadius": 21,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ECs70",
+                              "name": "Avatar Initials",
+                              "fill": "$brand",
+                              "content": "RK",
+                              "fontFamily": "Inter",
+                              "fontSize": 15,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "w4IL4",
+                          "name": "Chat Title Block",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "hTnrd",
+                              "name": "Chat Title",
+                              "fill": "$text",
+                              "content": "Rajesh Kumar · +91 98765 43210",
+                              "fontFamily": "Inter",
+                              "fontSize": 16,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "EP67C",
+                              "name": "Chat Subtitle",
+                              "fill": "$muted",
+                              "content": "1 report on file · Diabetes Profile, 10 Dec 2026 · updates every 3 s",
+                              "fontFamily": "Inter",
+                              "fontSize": 12.5
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "nz4MH",
+                          "name": "Head Spacer",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "eznAu",
+                          "name": "Open Number Box",
+                          "width": 170,
+                          "height": 38,
+                          "cornerRadius": 10,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "gap": 6,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "NKxM2",
+                              "name": "Search Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "search",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "sHcOg",
+                              "name": "Open Number Placeholder",
+                              "fill": "#98A2B3",
+                              "content": "Number",
+                              "fontFamily": "Inter",
+                              "fontSize": 14
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "bMUS8",
+                          "name": "Open Chat Button",
+                          "height": 38,
+                          "fill": "#F2F4F7",
+                          "cornerRadius": 10,
+                          "padding": [
+                            0,
+                            14
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "eZrP9",
+                              "name": "Open Chat Label",
+                              "fill": "$text",
+                              "content": "Open chat",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "eTSf4",
+                      "name": "Chat Area",
+                      "clip": true,
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "$chat-bg",
+                      "cornerRadius": 12,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": [
+                        16,
+                        18
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "usv62",
+                          "name": "Day Chip Row",
+                          "width": "fill_container",
+                          "justifyContent": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "y6gmb",
+                              "name": "Day Chip",
+                              "fill": "#FFFFFFE6",
+                              "cornerRadius": 7,
+                              "padding": [
+                                4,
+                                10
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "qzYR1",
+                                  "name": "Day Chip Label",
+                                  "fill": "$muted",
+                                  "content": "TODAY",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 11.5,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "jUTpT",
+                          "name": "Greeting Bubble Row",
+                          "width": "fill_container",
+                          "justifyContent": "end",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "qG752",
+                              "name": "Greeting Bubble",
+                              "fill": "$bubble-out",
+                              "cornerRadius": 9,
+                              "effect": {
+                                "type": "shadow",
+                                "shadowType": "outer",
+                                "color": "#0000001A",
+                                "offset": {
+                                  "x": 0,
+                                  "y": 1
+                                },
+                                "blur": 1
+                              },
+                              "layout": "vertical",
+                              "gap": 4,
+                              "padding": [
+                                8,
+                                11
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "QDD8i",
+                                  "name": "Bubble Text",
+                                  "fill": "$text",
+                                  "textGrowth": "fixed-width",
+                                  "width": 330,
+                                  "content": "Hello! Your My Smart Lab report is ready. Reply to this message to receive your report.",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14.3
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "JbA5n",
+                                  "name": "Bubble Meta",
+                                  "width": "fill_container",
+                                  "gap": 4,
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "M7qk7o",
+                                      "name": "Meta Time",
+                                      "fill": "$muted",
+                                      "content": "10:42",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 11.5
+                                    },
+                                    {
+                                      "type": "icon",
+                                      "id": "p90O9",
+                                      "name": "Ticks",
+                                      "width": 14,
+                                      "height": 14,
+                                      "icon": "check-check",
+                                      "library": "lucide",
+                                      "fill": "#53BDEB"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "y1EIzl",
+                          "name": "PDF Bubble Row",
+                          "width": "fill_container",
+                          "justifyContent": "end",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "DXlnO",
+                              "name": "PDF Bubble",
+                              "width": 330,
+                              "fill": "$bubble-out",
+                              "cornerRadius": 9,
+                              "effect": {
+                                "type": "shadow",
+                                "shadowType": "outer",
+                                "color": "#0000001A",
+                                "offset": {
+                                  "x": 0,
+                                  "y": 1
+                                },
+                                "blur": 1
+                              },
+                              "layout": "vertical",
+                              "gap": 4,
+                              "padding": [
+                                8,
+                                11
+                              ],
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "zaLrc",
+                                  "name": "PDF Attachment",
+                                  "width": "fill_container",
+                                  "fill": "#FFFFFFB3",
+                                  "cornerRadius": 7,
+                                  "gap": 10,
+                                  "padding": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "ULU9k",
+                                      "name": "Attachment Icon",
+                                      "width": 26,
+                                      "height": 26,
+                                      "icon": "file-text",
+                                      "library": "lucide",
+                                      "fill": "$bad"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "wjiSR",
+                                      "name": "Attachment Meta",
+                                      "width": "fill_container",
+                                      "layout": "vertical",
+                                      "gap": 1,
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "ZKxez",
+                                          "name": "Attachment Name",
+                                          "fill": "$text",
+                                          "content": "Report_2026-12-10.pdf",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 13.5,
+                                          "fontWeight": "600"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "Q5JQj7",
+                                          "name": "Attachment Size",
+                                          "fill": "$muted",
+                                          "content": "PDF · 84 KB · click to open",
+                                          "fontFamily": "Inter",
+                                          "fontSize": 11.5
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Xlem9",
+                                  "name": "Bubble Text",
+                                  "fill": "$text",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Your My Smart Lab report is ready. You can ask me any question about it here, e.g. 'Is my sugar normal?'",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14.3
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "pdKRN",
+                                  "name": "Bubble Meta",
+                                  "width": "fill_container",
+                                  "gap": 4,
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "NJEJJ",
+                                      "name": "Meta Time",
+                                      "fill": "$muted",
+                                      "content": "10:42",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 11.5
+                                    },
+                                    {
+                                      "type": "icon",
+                                      "id": "fnmqb",
+                                      "name": "Ticks",
+                                      "width": 14,
+                                      "height": 14,
+                                      "icon": "check-check",
+                                      "library": "lucide",
+                                      "fill": "#53BDEB"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BpSYK",
+                          "name": "Patient Question Bubble Row",
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "xA9xY",
+                              "name": "Patient Question Bubble",
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 9,
+                              "effect": {
+                                "type": "shadow",
+                                "shadowType": "outer",
+                                "color": "#0000001A",
+                                "offset": {
+                                  "x": 0,
+                                  "y": 1
+                                },
+                                "blur": 1
+                              },
+                              "layout": "vertical",
+                              "gap": 4,
+                              "padding": [
+                                8,
+                                11
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ntfsS",
+                                  "name": "Bubble Text",
+                                  "fill": "$text",
+                                  "textGrowth": "fixed-width",
+                                  "width": 210,
+                                  "content": "mera sugar normal hai kya?",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14.3
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "t2Oba",
+                                  "name": "Bubble Meta",
+                                  "width": "fill_container",
+                                  "gap": 4,
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "MNObI",
+                                      "name": "Meta Time",
+                                      "fill": "$muted",
+                                      "content": "10:44",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 11.5
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BGaNI",
+                          "name": "AI Answer Bubble Row",
+                          "width": "fill_container",
+                          "justifyContent": "end",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "g0EAef",
+                              "name": "AI Answer Bubble",
+                              "width": 470,
+                              "fill": "$bubble-out",
+                              "cornerRadius": 9,
+                              "effect": {
+                                "type": "shadow",
+                                "shadowType": "outer",
+                                "color": "#0000001A",
+                                "offset": {
+                                  "x": 0,
+                                  "y": 1
+                                },
+                                "blur": 1
+                              },
+                              "layout": "vertical",
+                              "gap": 4,
+                              "padding": [
+                                8,
+                                11
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "x0nEE",
+                                  "name": "Bubble Text",
+                                  "fill": "$text",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Aapki report ke hisaab se sugar ke values normal range se upar hain:\n• Fasting Blood Sugar: 128 mg/dL (normal 70 - 100) - High\n• HbA1c: 6.9% (normal 4.0 - 5.6) - High\nGhabraiye nahin, lekin kripya jaldi apne doctor ko yeh report dikhayein.",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14.3
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "O4J2Ea",
+                                  "name": "Disclaimer Row",
+                                  "width": "fill_container",
+                                  "gap": 6,
+                                  "padding": [
+                                    4,
+                                    0,
+                                    0,
+                                    0
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "R2AUdY",
+                                      "name": "Disclaimer Icon",
+                                      "width": 13,
+                                      "height": 13,
+                                      "icon": "info",
+                                      "library": "lucide",
+                                      "fill": "$muted"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "sxyju",
+                                      "name": "Disclaimer Text",
+                                      "fill": "$muted",
+                                      "content": "For information only, not medical advice. Please consult your doctor.",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "CQ48U",
+                                  "name": "Bubble Meta",
+                                  "width": "fill_container",
+                                  "gap": 4,
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "YBVOE",
+                                      "name": "Meta Time",
+                                      "fill": "$muted",
+                                      "content": "10:44",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 11.5
+                                    },
+                                    {
+                                      "type": "icon",
+                                      "id": "Kqz9J",
+                                      "name": "Ticks",
+                                      "width": 14,
+                                      "height": 14,
+                                      "icon": "check-check",
+                                      "library": "lucide",
+                                      "fill": "#53BDEB"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "monKW",
+                          "name": "Typing Row",
+                          "width": "fill_container",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "JKfPP",
+                              "name": "Typing Pill",
+                              "fill": "#FFFFFFB3",
+                              "cornerRadius": 9,
+                              "padding": [
+                                6,
+                                10
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "SNDEQ",
+                                  "name": "Typing Label",
+                                  "fill": "$muted",
+                                  "content": "Patient replies here are answered automatically by the AI",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "E1EiLz",
+                      "name": "Test Reply Bar",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "tSFFe",
+                          "name": "Test Reply Input",
+                          "width": "fill_container",
+                          "height": 44,
+                          "cornerRadius": 10,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "padding": [
+                            0,
+                            14
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "K1wLS",
+                              "name": "Test Reply Placeholder",
+                              "fill": "#98A2B3",
+                              "content": "Test mode: type as the patient, e.g. Is my sugar normal?",
+                              "fontFamily": "Inter",
+                              "fontSize": 14.5
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "e9KgqG",
+                          "name": "Test Reply Send",
+                          "height": 44,
+                          "fill": "$brand",
+                          "cornerRadius": 10,
+                          "gap": 6,
+                          "padding": [
+                            0,
+                            18
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "siqU8",
+                              "name": "Reply Send Icon",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "send",
+                              "library": "lucide",
+                              "fill": "#FFFFFF"
+                            },
+                            {
+                              "type": "text",
+                              "id": "i3n1G",
+                              "name": "Reply Send Label",
+                              "fill": "#FFFFFF",
+                              "content": "Send",
+                              "fontFamily": "Inter",
+                              "fontSize": 14.5,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "brand": {
+      "type": "color",
+      "value": "#128C7E"
+    },
+    "accent": {
+      "type": "color",
+      "value": "#25D366"
+    },
+    "bg": {
+      "type": "color",
+      "value": "#F0F2F5"
+    },
+    "card": {
+      "type": "color",
+      "value": "#FFFFFF"
+    },
+    "text": {
+      "type": "color",
+      "value": "#1F2933"
+    },
+    "muted": {
+      "type": "color",
+      "value": "#667085"
+    },
+    "line": {
+      "type": "color",
+      "value": "#D0D5DD"
+    },
+    "chat-bg": {
+      "type": "color",
+      "value": "#EFEAE2"
+    },
+    "bubble-out": {
+      "type": "color",
+      "value": "#D9FDD3"
+    },
+    "ok-bg": {
+      "type": "color",
+      "value": "#ECFDF3"
+    },
+    "ok": {
+      "type": "color",
+      "value": "#05603A"
+    },
+    "bad": {
+      "type": "color",
+      "value": "#D92D20"
+    }
+  },
+  "fileToken": "dd679704-af9d-4709-a359-0159d62b1e7e"
+}

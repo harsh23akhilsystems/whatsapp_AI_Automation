@@ -1,0 +1,55 @@
+"""FastAPI application entrypoint:  uvicorn app.main:app --reload"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app import db
+from app.reports import pipeline
+from app.config import settings
+from app.retention import cleanup, daily_cleanup_loop
+from app.routes import admin, ingest, simulator, webhook, console
+from app.utils import mask_phone, setup_logging
+
+log = logging.getLogger("labbot")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    setup_logging(settings.log_level)
+    db.get_db()  # connects unless tests already configured an in-memory client
+    try:
+        db.init_db()
+    except Exception as e:
+        raise RuntimeError(f"Cannot reach MongoDB at MONGODB_URI (db '{settings.mongodb_db}'): "
+                           f"{type(e).__name__}. Is MongoDB running?") from e
+    cleanup()
+    task = asyncio.create_task(daily_cleanup_loop())
+    resumed = pipeline.resume_unfinished()  # reports left half-read by a restart
+    if resumed:
+        log.info("re-reading %d report(s) left unfinished by the last shutdown", resumed)
+    log.info("WHATSAPP_MODE=%s | Claude model=%s (key %s) | MongoDB db=%s | live allowed=%s",
+             settings.whatsapp_mode, settings.llm_model, "set" if settings.llm_enabled else "MISSING",
+             settings.mongodb_db, [mask_phone(n) for n in settings.live_allowed_numbers])
+    if settings.whatsapp_mode == "live":
+        log.warning("LIVE MODE: real WhatsApp messages will be sent (budget %d)", settings.live_message_budget)
+    yield
+    task.cancel()
+    for t in list(pipeline._TASKS):  # unfinished ones stay "processing" and resume on next start
+        t.cancel()
+
+
+app = FastAPI(title="WhatsApp AI Lab-Report Assistant", version="1.0.0", lifespan=lifespan)
+app.include_router(ingest.router, tags=["ingest"])
+app.include_router(webhook.router, tags=["webhook"])
+app.include_router(admin.router, tags=["admin"])
+app.include_router(simulator.router, tags=["simulator"])
+app.include_router(console.router, tags=["console"])
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "mode": settings.whatsapp_mode}

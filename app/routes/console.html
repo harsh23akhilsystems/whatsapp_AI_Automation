@@ -1,0 +1,308 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lab Report → WhatsApp</title>
+<style>
+:root{--brand:#128c7e;--accent:#25d366;--bg:#f0f2f5;--card:#fff;--text:#1f2933;--muted:#667085;--line:#d0d5dd;
+--chat:#efeae2;--out:#d9fdd3;--okbg:#ecfdf3;--ok:#05603a;--bad:#d92d20;--warn:#f79009;--hint:#98a2b3}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);
+ min-height:100vh;display:flex;flex-direction:column}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{background:var(--brand);color:#fff;padding:16px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brandrow{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600}.brandrow svg{font-size:22px}
+.badge{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:#fff;color:var(--brand);font-size:12.5px;font-weight:600}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.badge.live{color:var(--bad)}.badge.live i{background:var(--bad)}.badge.dry{color:#b54708}.badge.dry i{background:var(--warn)}
+header .sp{flex:1}header a{color:#d9fdd3;font-size:13px;font-weight:500;text-decoration:none;margin-left:14px}header a:hover{color:#fff}
+main{flex:1;display:grid;grid-template-columns:420px 1fr;gap:22px;padding:24px 32px;min-height:0;height:calc(100vh - 58px)}
+@media(max-width:900px){main{grid-template-columns:1fr;height:auto;padding:16px}}
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px #0000001a;padding:22px;display:flex;flex-direction:column;min-height:0}
+h2{font-size:17px;margin:0;font-weight:700}.hint{color:var(--muted);font-size:13px;margin:4px 0 6px}
+.lbl{display:flex;gap:6px;align-items:center;font-weight:600;font-size:13.5px;margin:14px 0 6px}.lbl span{font-weight:400;font-size:12px;color:var(--muted)}
+.inp{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:15px;color:var(--text);background:#fff}
+.inp:focus{outline:2px solid var(--accent);border-color:transparent}.inp::placeholder{color:var(--hint)}
+.phone{display:flex;gap:6px}.cc{display:flex;align-items:center;padding:0 12px;height:44px;background:#f2f4f7;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-weight:500}
+.drop{display:flex;align-items:center;gap:12px;padding:16px 14px;border:2px dashed #b9c0cb;border-radius:12px;cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:#f3fdf6}.drop.has{border-style:solid;border-color:var(--accent);background:#f3fdf6}
+.tile{width:40px;height:40px;border-radius:8px;background:#fff;border:1px solid #d1fadf;display:flex;align-items:center;justify-content:center;color:var(--bad);font-size:20px;flex:none}
+.drop.empty .tile{color:var(--brand)}.fmeta{flex:1;min-width:0}.fname{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fsize{font-size:12px;color:var(--muted)}svg.chk{color:var(--accent);font-size:20px;display:none}.drop.has svg.chk{display:block}
+.send{margin-top:18px;height:48px;width:100%;border:0;border-radius:10px;background:var(--accent);color:#064e2b;font:inherit;font-size:16px;font-weight:700;
+ display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.send:hover{filter:brightness(.97)}.send:disabled{opacity:.6;cursor:wait}
+.result{margin-top:14px;padding:12px 14px;border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:500}
+.result div{display:flex;gap:8px}.result svg{font-size:16px;margin-top:2px}
+.result.ok{background:var(--okbg);color:var(--ok)}.result.err{background:#fef3f2;color:var(--bad)}.result.note{background:#fffaeb;color:#b54708}
+.recent{flex:1;min-height:90px;overflow-y:auto;padding:20px 0 12px}
+.rtitle{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.6px;margin-bottom:2px}
+.rrow{display:flex;align-items:center;gap:10px;padding:8px 6px;margin:0 -6px;border-radius:8px;cursor:pointer}.rrow:hover{background:#f9fafb}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}.rmeta{flex:1;min-width:0}.rname{font-weight:600;font-size:13.5px}
+.rdet{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rrow>svg{color:var(--hint);font-size:15px}
+.rempty{font-size:13px;color:var(--muted);padding:8px 0}
+.keys{border-top:1px solid #eaecf0;padding-top:12px}
+.keys summary{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;list-style:none}
+.keys summary::-webkit-details-marker{display:none}.keys summary .sp{flex:1}.keys[open] summary .chev{transform:rotate(180deg)}
+.doc{margin-top:14px;border:1px solid #eaecf0;border-radius:10px;padding:10px 12px}
+.doc summary{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;cursor:pointer;list-style:none}
+.doc summary::-webkit-details-marker{display:none}.doc summary .opt{font-weight:400;font-size:12px;color:var(--muted)}
+.doc summary .sp{flex:1}.doc[open] summary .chev{transform:rotate(180deg)}.doc .inp{margin-top:8px}.doc .phone{margin-top:8px}.doc .phone .inp{margin-top:0}
+.dochint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.ghost{margin-top:10px;height:38px;padding:0 14px;border:0;border-radius:10px;background:#f2f4f7;font:inherit;font-weight:600;cursor:pointer}
+.chead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.avatar{width:42px;height:42px;border-radius:50%;background:#d1fadf;color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.ctitle{font-size:16px;font-weight:700}.csub{font-size:12.5px;color:var(--muted)}.chead .sp{flex:1}
+.search{display:flex;align-items:center;gap:6px;width:170px;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;color:var(--muted)}
+.search input{border:0;outline:0;font:inherit;font-size:14px;width:100%;color:var(--text)}.search input::placeholder{color:var(--hint)}
+.search:focus-within{outline:2px solid var(--accent);border-color:transparent}
+.obtn{height:38px;padding:0 14px;border:0;border-radius:10px;background:#f2f4f7;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.chat{flex:1;min-height:420px;margin-top:14px;background:var(--chat);border-radius:12px;padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.day{align-self:center;background:#ffffffe6;border-radius:7px;padding:4px 10px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.b{max-width:min(78%,480px);padding:8px 11px;border-radius:9px;box-shadow:0 1px 1px #0000001a;display:flex;flex-direction:column;gap:4px}
+.b.in{align-self:flex-start;background:#fff}.b.out{align-self:flex-end;background:var(--out)}
+.b.failed,.b.blocked{background:#fee4e2}.b.pending{background:#fff4d6}
+.bt{font-size:14.3px;white-space:pre-wrap;word-wrap:break-word}
+.att{display:flex;align-items:center;gap:10px;padding:10px;border-radius:7px;background:#ffffffb3;min-width:260px}
+.att.click{cursor:pointer}.att.click:hover{background:#fff}.att>svg{color:var(--bad);font-size:26px}.aname{font-weight:600;font-size:13.5px}.asize{font-size:11.5px;color:var(--muted)}
+.disc{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding-top:4px}
+.bm{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:11.5px;color:var(--muted)}
+.bm svg{font-size:14px}.bm .read{color:#53bdeb}.bm .bad{color:var(--bad)}.err-line{font-size:12px;color:var(--bad)}
+.pill{align-self:flex-start;background:#ffffffb3;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:500;color:var(--muted)}
+.cempty{margin:auto;color:var(--muted);text-align:center;font-size:14px}
+.reply{display:flex;gap:8px;margin-top:14px}.reply .inp{flex:1;font-size:14.5px}
+.rsend{height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}
+</style></head><body>
+<header><div class="brandrow"><span data-i="file"></span>Lab Report → WhatsApp</div>
+<div id="mode" class="badge"><i></i><span>…</span></div><span class="sp"></span>
+<a href="/admin">Admin</a><a href="/simulator">Simulator</a></header>
+<main>
+<section class="card">
+ <h2>Send a report</h2>
+ <p class="hint">Upload the PDF and enter the patient's WhatsApp number. The patient can then ask questions on WhatsApp and the AI answers from this report.</p>
+ <form id="f">
+  <label class="lbl" for="phone">Patient WhatsApp number</label>
+  <div class="phone"><div class="cc">+91</div><input id="phone" class="inp" type="tel" placeholder="98765 43210" autocomplete="off" required></div>
+  <label class="lbl" for="name">Patient name <span>(optional)</span></label>
+  <input id="name" class="inp" type="text" placeholder="e.g. Rajesh Kumar">
+  <details class="doc" id="docbox"><summary><span data-i="steth"></span>Doctor &amp; hospital <span class="opt">(optional)</span><span class="sp"></span><span class="chev" data-i="chev-down"></span></summary>
+   <p class="dochint">Shown to the patient when the AI can't answer a question. Leave empty to use the default from .env.</p>
+   <input id="docname" class="inp" type="text" placeholder="Doctor name, e.g. Dr. Anil Mehta">
+   <div class="phone"><div class="cc">+91</div><input id="docphone" class="inp" type="tel" placeholder="Doctor mobile"></div>
+   <input id="hospital" class="inp" type="text" placeholder="Hospital name, e.g. City Care Hospital">
+  </details>
+  <div class="lbl">Report PDF</div>
+  <div id="drop" class="drop empty" tabindex="0" role="button">
+   <div class="tile" id="tileic"></div>
+   <div class="fmeta"><div class="fname" id="fname">Click to choose a PDF</div><div class="fsize" id="fsize">or drag &amp; drop it here · max 15 MB</div></div>
+   <span class="chk" data-i="check-circle"></span>
+  </div>
+  <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+  <button id="send" class="send" type="submit"><span data-i="send"></span><span id="sendlbl">Send to WhatsApp</span></button>
+ </form>
+ <div id="result"></div>
+ <div class="recent"><div class="rtitle">RECENTLY SENT</div><div id="recent"><div class="rempty">Nothing sent yet.</div></div></div>
+ <details class="keys" id="keys"><summary><span data-i="key"></span>Access keys saved in this browser<span class="sp"></span><span class="chev" data-i="chev-down"></span></summary>
+  <label class="lbl" for="labkey">Lab key <span>(LAB_API_KEY in .env)</span></label>
+  <input id="labkey" class="inp" type="password" autocomplete="off">
+  <label class="lbl" for="adminkey">Admin key <span>(ADMIN_API_KEY; empty = same as lab key)</span></label>
+  <input id="adminkey" class="inp" type="password" autocomplete="off">
+  <button class="ghost" type="button" id="savekeys">Save keys</button>
+ </details>
+</section>
+<section class="card">
+ <div class="chead"><div class="avatar" id="avatar">?</div>
+  <div><div class="ctitle" id="ctitle">Conversation</div><div class="csub" id="csub">Send a report or open a number to see the chat.</div></div>
+  <span class="sp"></span>
+  <label class="search"><span data-i="search"></span><input id="openphone" type="tel" placeholder="Number"></label>
+  <button class="obtn" id="open">Open chat</button></div>
+ <div id="chat" class="chat"><div class="cempty">💬 The WhatsApp conversation will appear here.</div></div>
+ <form id="replyf" class="reply" hidden><input id="replytxt" class="inp" type="text" placeholder="Test mode: type as the patient, e.g. Is my sugar normal?" autocomplete="off">
+ <button class="rsend" type="submit"><span data-i="send"></span>Send</button></form>
+</section>
+</main>
+<script>
+const P={file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+send:'<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+'check-circle':'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',phone:'<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
+'chev-down':'<path d="m6 9 6 6 6-6"/>','chev-right':'<path d="m9 18 6-6-6-6"/>',search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+check:'<path d="M20 6 9 17l-5-5"/>','check2':'<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+steth:'<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>',
+clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',x:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'};
+function icon(n,cls){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i'+(cls?' '+cls:''));s.innerHTML=P[n];return s}
+document.querySelectorAll('[data-i]').forEach(e=>e.replaceWith(icon(e.dataset.i,e.className)));
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+let INFO={},current=null,timer=null,file=null,lastSig='';
+const labKey=()=>localStorage.getItem('labKey')||'';
+const adminKey=()=>localStorage.getItem('adminKey')||labKey();
+function normPhone(v){let d=(v||'').replace(/\D/g,'');if(d.length===10)d='91'+d;if(d.length===11&&d[0]==='0')d='91'+d.slice(1);return d}
+function fmtPhone(p){return p.length===12&&p.startsWith('91')?'+91 '+p.slice(2,7)+' '+p.slice(7):'+'+p}
+function initials(n){return (n||'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'#'}
+const utc=s=>new Date(s+(s.endsWith('Z')?'':'Z'));
+const hhmm=s=>utc(s).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function dayLabel(s){const d=utc(s),t=new Date();const y=new Date(t);y.setDate(t.getDate()-1);
+ if(d.toDateString()===t.toDateString())return 'TODAY';if(d.toDateString()===y.toDateString())return 'YESTERDAY';
+ return d.toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'}).toUpperCase()}
+
+function result(kind,lines){const r=$('result');r.replaceChildren();if(!lines.length)return;const box=el('div','result '+kind);
+ for(const [ic,t] of lines){const row=el('div');row.append(icon(ic),el('span',null,t));box.append(row)}r.append(box)}
+
+async function loadInfo(){
+ INFO=await (await fetch('/console/info')).json();
+ const b=$('mode'),l=b.querySelector('span');
+ if(INFO.mode==='live'){l.textContent='LIVE — real WhatsApp messages';b.className='badge live'}
+ else if(INFO.mode==='dry_run'){l.textContent='DRY RUN — nothing is sent';b.className='badge dry'}
+ else{l.textContent='TEST MODE — nothing goes to real phones';b.className='badge'}
+ $('replyf').hidden=!INFO.simulator;
+}
+$('labkey').value=localStorage.getItem('labKey')||'';$('adminkey').value=localStorage.getItem('adminKey')||'';
+if(!labKey())$('keys').open=true;
+$('savekeys').onclick=()=>{localStorage.setItem('labKey',$('labkey').value.trim());
+ if($('adminkey').value.trim())localStorage.setItem('adminKey',$('adminkey').value.trim());else localStorage.removeItem('adminKey');
+ $('keys').open=false;result('ok',[['check-circle','Keys saved in this browser.']]);loadRecent();if(current)refresh(true)};
+
+const drop=$('drop');
+function setDrop(f){const t=$('tileic');t.replaceChildren(icon(f?'file':'upload'));
+ drop.classList.toggle('has',!!f);drop.classList.toggle('empty',!f);
+ $('fname').textContent=f?f.name:'Click to choose a PDF';$('fsize').textContent=f?(f.size/1024).toFixed(0)+' KB · click to change':'or drag & drop it here · max 15 MB'}
+setDrop(null);
+drop.onclick=()=>$('file').click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+$('file').onchange=e=>pick(e.target.files[0]);
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
+function pick(f){if(!f)return;if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){result('err',[['x','Please choose a PDF file.']]);return}
+ if(f.size>15*1024*1024){result('err',[['x','This PDF is larger than 15 MB.']]);return}file=f;setDrop(f)}
+
+function deliveryLines(d,mode){
+ if(mode==='mock'){
+  if(d.includes('document:pending'))return [['phone','Test mode: the greeting is shown in the chat. Like real WhatsApp, the PDF follows when the patient replies — type any message below the chat as the patient.']];
+  return [['phone','Test mode: the greeting and PDF are shown in the chat as a preview. Nothing was sent to a real phone.']]}
+ if(mode==='dry_run')return [['info','Dry run: the WhatsApp request was prepared but NOT sent.']];
+ if(d.startsWith('document:sent')||d.startsWith('text:sent'))return [['check-circle','PDF sent on WhatsApp. The patient\'s questions are answered by the AI automatically.']];
+ if(d.includes('document:pending'))return [['check-circle','Greeting sent on WhatsApp.'],['clock','WhatsApp rule: the PDF is sent automatically as soon as the patient replies (any message).']];
+ if(d.includes('blocked'))return [['x','Not sent: this number is not in LIVE_ALLOWED_NUMBERS in .env.']];
+ if(d.includes('failed'))return [['x','WhatsApp send failed — see the red message in the chat (often an expired Meta token).']];
+ return [['info','Delivery: '+d]];
+}
+
+$('f').onsubmit=async e=>{
+ e.preventDefault();
+ const phone=normPhone($('phone').value);
+ if(!labKey()){$('keys').open=true;result('err',[['key','Enter your lab key first (Access keys, below).']]);return}
+ if(phone.length<11||phone.length>15){result('err',[['x','Please enter a valid WhatsApp number, e.g. 98765 43210.']]);return}
+ if(!file){result('err',[['x','Please choose the report PDF.']]);return}
+ if(INFO.mode==='live'&&!confirm('LIVE MODE: this sends a real WhatsApp message to '+fmtPhone(phone)+' and uses your live message budget. Send?'))return;
+ const fd=new FormData();fd.append('phone',phone);fd.append('pdf_file',file);
+ if($('name').value.trim())fd.append('patient_name',$('name').value.trim());
+ const dph=$('docphone').value.replace(/\D/g,'');
+ if(dph&&(dph.length<10||dph.length>12)){result('err',[['x','Doctor mobile looks wrong, e.g. 98765 43210.']]);return}
+ if($('docname').value.trim())fd.append('doctor_name',$('docname').value.trim());
+ if(dph)fd.append('doctor_phone',dph);
+ if($('hospital').value.trim())fd.append('hospital_name',$('hospital').value.trim());
+ $('send').disabled=true;$('sendlbl').textContent='Reading report and sending…';
+ result('note',[['clock','Reading the PDF with AI and sending… (a few seconds)']]);
+ try{
+  const r=await fetch('/reports/ingest',{method:'POST',headers:{'X-API-Key':labKey()},body:fd});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){$('keys').open=true;result('err',[['key','Wrong lab key. Check LAB_API_KEY in .env.']]);return}
+  if(!r.ok){result('err',[['x','Could not send: '+(j.detail||r.status)]]);return}
+  const st=j.extraction_status, np=j.total_pages, miss=(j.unreadable_pages||[]);
+  const read=(st==='pending'||st==='processing')?['clock','Reading all '+np+' pages in the background (about a minute for picture pages). The chat shows when it is done; the AI answers after that.']
+   :st==='failed'?['info','No test values could be read from this PDF. The patient will be asked to contact the lab.']
+   :st==='partially_completed'?['info','Report read: '+j.tests_found+' test values from '+j.processed_pages+' of '+np+' pages. Pages '+miss.join(', ')+' could not be read.']
+   :['check-circle','Report read: '+j.tests_found+' test values found'+(np?' on '+np+' pages':'')+'.'];
+  const bad=j.delivery_status.includes('blocked')||j.delivery_status.includes('failed');
+  result(bad?'err':'ok',[read,...deliveryLines(j.delivery_status,j.mode)]);
+  file=null;$('file').value='';setDrop(null);
+  openChat(phone);loadRecent();
+ }catch(err){result('err',[['x','Network error: '+err.message]])}
+ finally{$('send').disabled=false;$('sendlbl').textContent='Send to WhatsApp'}
+};
+
+async function loadRecent(){
+ if(!adminKey())return;
+ const r=await fetch('/console/recent',{headers:{'X-API-Key':adminKey()}});if(!r.ok)return;
+ const rows=await r.json(),box=$('recent');box.replaceChildren();
+ if(!rows.length){box.append(el('div','rempty','Nothing sent yet.'));return}
+ for(const x of rows){
+  let txt,col;
+  if(x.questions){txt='Answered '+x.questions+' question'+(x.questions>1?'s':'')+' · '+hhmm(x.sent_at);col='var(--accent)'}
+  else if(x.doc_status==='pending'){txt='Waiting for patient reply';col='var(--warn)'}
+  else if(x.doc_status==='failed'||x.doc_status==='blocked'){txt='Not sent ('+x.doc_status+')';col='var(--bad)'}
+  else if(x.doc_status==='read'){txt='Read · '+hhmm(x.sent_at);col='var(--accent)'}
+  else if(x.doc_status==='dry_run'){txt='Dry run · '+hhmm(x.sent_at);col='var(--hint)'}
+  else{txt='Delivered · '+hhmm(x.sent_at);col='var(--accent)'}
+  const row=el('div','rrow');const d=el('span','dot');d.style.background=col;
+  const m=el('div','rmeta');m.append(el('div','rname',x.name||fmtPhone(x.phone)),el('div','rdet',fmtPhone(x.phone)+' · '+txt));
+  row.append(d,m,icon('chev-right'));row.onclick=()=>openChat(x.phone);box.append(row);
+ }
+}
+
+$('open').onclick=()=>{const p=normPhone($('openphone').value);if(p)openChat(p)};
+$('openphone').onkeydown=e=>{if(e.key==='Enter')$('open').click()};
+function openChat(p){current=p;$('openphone').value='';lastSig='';refresh(true);clearInterval(timer);timer=setInterval(refresh,3000)}
+
+async function openPdf(id){
+ const r=await fetch('/console/media/'+id,{headers:{'X-API-Key':adminKey()}});
+ if(!r.ok){alert('Could not open PDF ('+r.status+')');return}
+ window.open(URL.createObjectURL(await r.blob()),'_blank');
+}
+function ticks(st){
+ if(st==='read')return icon('check2','read');if(st==='delivered')return icon('check2');
+ if(st==='sent'||st==='dry_run')return icon('check');if(st==='pending'||st==='queued')return icon('clock');
+ if(st==='failed'||st==='blocked')return icon('x','bad');return null}
+
+async function refresh(force){
+ if(!current)return;
+ const r=await fetch('/console/chat/'+current,{headers:{'X-API-Key':adminKey()}});
+ if(r.status===401){$('csub').textContent='Wrong admin key: open Access keys.';return}
+ if(!r.ok)return;
+ const j=await r.json();
+ $('avatar').textContent=initials(j.patient_name);
+ $('ctitle').textContent=(j.patient_name?j.patient_name+' · ':'')+fmtPhone(j.phone);
+ let sub=j.reports.length+' report'+(j.reports.length===1?'':'s')+' on file';
+ const rd=j.reports[0]&&j.reports[0].reading||{};
+ if(rd.status==='pending'||rd.status==='processing')sub+=' · reading '+(rd.total_pages||'')+' pages…';
+ else if(rd.status==='completed')sub+=' · '+j.reports[0].tests+' values read from all '+rd.total_pages+' pages';
+ else if(rd.status==='partially_completed')sub+=' · '+j.reports[0].tests+' values, '+rd.processed_pages+' of '+rd.total_pages+' pages read';
+ else if(rd.status==='failed')sub+=' · values could not be read';
+ if(j.reports[0]&&j.reports[0].report_date)sub+=' · latest '+j.reports[0].report_date;
+ if(j.mode==='live')sub+=' · live sends left '+j.budget.remaining+'/'+j.budget.limit+(j.allowed_live?'':' · ⚠️ not in allowed list');
+ $('csub').textContent=sub+' · updates every 3 s';
+ const sig=JSON.stringify(j.items.map(i=>[i.id,i.status,i.text]));
+ if(sig===lastSig&&!force)return;lastSig=sig;
+ const c=$('chat');const atBottom=c.scrollHeight-c.scrollTop-c.clientHeight<60;c.replaceChildren();
+ if(!j.items.length){c.append(el('div','cempty',j.reports.length?'No messages yet.':'No report for this number yet. Upload one on the left.'));return}
+ let lastDay='';
+ for(const it of j.items){
+  const dl=dayLabel(it.at);if(dl!==lastDay){c.append(el('div','day',dl));lastDay=dl}
+  const b=el('div','b '+it.dir+(it.status?' '+it.status:''));
+  let t=it.text||'';
+  if(it.kind==='template'){t='👋 Greeting message (WhatsApp template "'+t.replace(/^template:/,'')+'"). The report PDF is sent when the patient replies.'}
+  if(it.kind==='document'){const a=el('div','att'+(it.has_pdf?' click':''));const m=el('div');
+   m.append(el('div','aname','Report PDF'),el('div','asize',it.status==='pending'?'waiting for the patient to reply':(it.has_pdf?'PDF · click to open':'PDF')));
+   a.append(icon('file'),m);if(it.has_pdf)a.onclick=()=>openPdf(it.id);b.append(a)}
+  if(it.dir==='in'&&it.kind&&it.kind!=='text'&&!t)t='['+it.kind+' sent]';
+  let disc=null;const k=t.lastIndexOf('ℹ️');if(it.dir==='out'&&k>=0){disc=t.slice(k+2).trim();t=t.slice(0,k).trim()}
+  if(t)b.append(el('div','bt',t));
+  if(disc){const d=el('div','disc');d.append(icon('info'),el('span',null,disc));b.append(d)}
+  if(it.error)b.append(el('div','err-line','Reason: '+it.error));
+  const m=el('div','bm');m.append(el('span',null,hhmm(it.at)));if(it.dir==='out'){const tk=ticks(it.status);if(tk)m.append(tk)}
+  b.append(m);c.append(b);
+ }
+ c.append(el('div','pill','Patient replies here are answered automatically by the AI'));
+ if(atBottom||force)c.scrollTop=c.scrollHeight;
+}
+
+$('replyf').onsubmit=async e=>{
+ e.preventDefault();const t=$('replytxt').value.trim();if(!t||!current)return;
+ $('replytxt').value='';$('replytxt').disabled=true;
+ const c=$('chat');const pill=c.querySelector('.pill');if(pill)pill.remove();
+ const b=el('div','b in');b.append(el('div','bt',t));c.append(b,el('div','pill','AI is typing…'));c.scrollTop=c.scrollHeight;
+ try{const r=await fetch('/simulator/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:current,text:t})});
+  if(!r.ok)alert('Test message failed ('+r.status+')')}
+ finally{$('replytxt').disabled=false;$('replytxt').focus();refresh(true);loadRecent()}
+};
+loadInfo();loadRecent();
+</script></body></html>

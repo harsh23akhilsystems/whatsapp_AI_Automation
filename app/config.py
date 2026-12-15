@@ -1,0 +1,175 @@
+"""Application configuration, loaded from environment / .env.
+
+`settings` is a module-level singleton. Tests call `reload_settings()` after
+changing environment variables.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+VALID_MODES = ("mock", "dry_run", "live")
+
+
+def _env(name: str, default: str = "") -> str:
+    val = os.getenv(name, default)
+    # allow inline comments in .env values like "mock   # mock | dry_run | live"
+    if val and " #" in val:
+        val = val.split(" #", 1)[0]
+    return val.strip()
+
+
+def _int(name: str, default: int) -> int:
+    try:
+        return int(_env(name, str(default)))
+    except ValueError:
+        return default
+
+
+def _bool(name: str, default: bool) -> bool:
+    return _env(name, "true" if default else "false").lower() in ("1", "true", "yes", "on")
+
+
+@dataclass
+class Settings:
+    anthropic_api_key: str = ""
+    llm_model: str = "claude-haiku-5-5"
+    llm_judge_model: str = "claude-haiku-5-5"
+    llm_effort: str = "low"
+    llm_timeout_s: float = 90.0
+
+    whatsapp_mode: str = "mock"
+    whatsapp_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_business_account_id: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_verify_token: str = "my-verify-token"
+    whatsapp_api_version: str = "v21.0"
+    whatsapp_graph_base: str = "https://graph.facebook.com"
+    report_ready_template: str = "hello_world"
+    template_language: str = "en_US"
+    template_has_name_param: bool = False
+
+    live_message_budget: int = 5
+    live_allowed_numbers: list[str] = field(default_factory=list)
+
+    lab_name: str = "My Smart Lab"
+    # report reading (app/reports/pipeline.py)
+    report_vision: bool = True          # Claude reads picture-only pages
+    report_ocr: str = "auto"            # auto: use local Tesseract (English) when vision is off/failed; off
+    vision_model: str = ""              # "" = same as ANTHROPIC_MODEL
+    native_min_chars: int = 80          # fewer letters/digits than this on a page -> treat as picture
+    extract_max_pages: int = 60
+    vision_max_pages: int = 40
+    vision_batch_pages: int = 3
+    vision_concurrency: int = 3
+    vision_max_edge_px: int = 1568
+    vision_timeout_s: float = 180.0
+    extract_timeout_s: float = 600.0
+    extract_retries: int = 2
+    extract_chunk_chars: int = 12000
+    extract_inline_max_pages: int = 3   # bigger or picture-based reports are read in the background
+    doctor_name: str = ""
+    doctor_phone: str = ""
+    hospital_name: str = ""
+    hospital_phone: str = ""
+    lab_phone: str = ""                 # lab / support contact for report-reading problems
+    emergency_number: str = ""          # shown in emergencies only when configured (e.g. 112)
+    lab_api_key: str = "change-me"
+    admin_api_key: str = "change-me"
+    history_turns: int = 8
+    max_reply_chars: int = 900
+    data_retention_days: int = 30
+    report_text_max_chars: int = 6000
+
+    mongodb_uri: str = "mongodb://127.0.0.1:27017"
+    mongodb_db: str = "Whatsapp_AI_Automation"
+    mongodb_timeout_ms: int = 5000
+    prompt_version: str = "v4"
+    simulator_enabled: bool = True
+    log_level: str = "INFO"
+
+    @property
+    def mode(self) -> str:
+        return self.whatsapp_mode
+
+    @property
+    def llm_enabled(self) -> bool:
+        return bool(self.anthropic_api_key)
+
+
+def load_settings() -> Settings:
+    load_dotenv(BASE_DIR / ".env", override=False)
+    mode = _env("WHATSAPP_MODE", "mock").lower()
+    if mode not in VALID_MODES:
+        mode = "mock"
+    allowed = [n.strip().lstrip("+") for n in _env("LIVE_ALLOWED_NUMBERS").split(",") if n.strip()]
+    return Settings(
+        anthropic_api_key=_env("ANTHROPIC_API_KEY"),
+        llm_model=_env("ANTHROPIC_MODEL", "claude-haiku-5-5") or "claude-haiku-5-5",
+        llm_judge_model=_env("ANTHROPIC_JUDGE_MODEL", "claude-haiku-5-5") or "claude-haiku-5-5",
+        llm_effort=_env("ANTHROPIC_EFFORT", "low") or "low",
+        llm_timeout_s=float(_env("ANTHROPIC_TIMEOUT_S", "90") or 90),
+        whatsapp_mode=mode,
+        whatsapp_token=_env("WHATSAPP_TOKEN"),
+        whatsapp_phone_number_id=_env("WHATSAPP_PHONE_NUMBER_ID"),
+        whatsapp_business_account_id=_env("WHATSAPP_BUSINESS_ACCOUNT_ID"),
+        whatsapp_app_secret=_env("WHATSAPP_APP_SECRET"),
+        whatsapp_verify_token=_env("WHATSAPP_VERIFY_TOKEN", "my-verify-token"),
+        whatsapp_api_version=_env("WHATSAPP_API_VERSION", "v21.0"),
+        whatsapp_graph_base=_env("WHATSAPP_GRAPH_BASE", "https://graph.facebook.com"),
+        report_ready_template=_env("REPORT_READY_TEMPLATE", "hello_world"),
+        template_language=_env("TEMPLATE_LANGUAGE", "en_US"),
+        template_has_name_param=_bool("TEMPLATE_HAS_NAME_PARAM", False),
+        live_message_budget=_int("LIVE_MESSAGE_BUDGET", 5),
+        live_allowed_numbers=allowed,
+        lab_name=_env("LAB_NAME", "My Smart Lab"),
+        report_vision=_env("REPORT_VISION", "true").lower() in ("1", "true", "yes", "on"),
+        report_ocr=_env("REPORT_OCR", "auto").lower(),
+        vision_model=_env("REPORT_VISION_MODEL", ""),
+        native_min_chars=_int("NATIVE_MIN_CHARS", 80),
+        extract_max_pages=_int("EXTRACT_MAX_PAGES", 60),
+        vision_max_pages=_int("VISION_MAX_PAGES", 40),
+        vision_batch_pages=_int("VISION_BATCH_PAGES", 3),
+        vision_concurrency=_int("VISION_CONCURRENCY", 3),
+        vision_max_edge_px=_int("VISION_MAX_EDGE_PX", 1568),
+        vision_timeout_s=float(_env("VISION_TIMEOUT_S", "180") or 180),
+        extract_timeout_s=float(_env("EXTRACT_TIMEOUT_S", "600") or 600),
+        extract_retries=_int("EXTRACT_RETRIES", 2),
+        extract_chunk_chars=_int("EXTRACT_CHUNK_CHARS", 12000),
+        extract_inline_max_pages=_int("EXTRACT_INLINE_MAX_PAGES", 3),
+        doctor_name=_env("DOCTOR_NAME", ""),
+        doctor_phone=_env("DOCTOR_PHONE", ""),
+        hospital_name=_env("HOSPITAL_NAME", ""),
+        hospital_phone=_env("HOSPITAL_PHONE", ""),
+        lab_phone=_env("LAB_PHONE", ""),
+        emergency_number=_env("EMERGENCY_NUMBER", ""),
+        lab_api_key=_env("LAB_API_KEY", "change-me"),
+        admin_api_key=_env("ADMIN_API_KEY", "change-me"),
+        history_turns=_int("HISTORY_TURNS", 8),
+        max_reply_chars=_int("MAX_REPLY_CHARS", 900),
+        data_retention_days=_int("DATA_RETENTION_DAYS", 30),
+        report_text_max_chars=_int("REPORT_TEXT_MAX_CHARS", 6000),
+        mongodb_uri=_env("MONGODB_URI", "mongodb://127.0.0.1:27017"),
+        mongodb_db=_env("MONGODB_DB", "Whatsapp_AI_Automation"),
+        mongodb_timeout_ms=int(_env("MONGODB_TIMEOUT_MS", "5000")),
+        prompt_version=_env("PROMPT_VERSION", "v4"),
+        # The simulator triggers real sends in live mode, so it is always off there.
+        simulator_enabled=_bool("SIMULATOR_ENABLED", True) and mode != "live",
+        log_level=_env("LOG_LEVEL", "INFO"),
+    )
+
+
+settings = load_settings()
+
+
+def reload_settings() -> Settings:
+    """Re-read the environment and update the shared settings object in place."""
+    new = load_settings()
+    settings.__dict__.update(new.__dict__)
+    return settings

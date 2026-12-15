@@ -1,0 +1,62 @@
+{
+  // Ctrl+Shift+B  ->  "Start WhatsApp bot + ngrok" (bot on port 8001 + public tunnel).
+  // Port 8000 is used by the Smart Lab Report app, so the bot uses 8001.
+  // It first stops any old copy of this bot/tunnel (never port 8000), then starts both fresh.
+  // Stop: Ctrl+Shift+P > "Tasks: Run Task" > "Stop WhatsApp bot + ngrok" (or the trash-can icons).
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start WhatsApp bot + ngrok",
+      "dependsOn": ["Stop WhatsApp bot + ngrok", "Bot + tunnel (parallel)"],
+      "dependsOrder": "sequence",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Bot + tunnel (parallel)",
+      "dependsOn": ["Bot server (port 8001)", "ngrok tunnel"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "Stop WhatsApp bot + ngrok",
+      "type": "shell",
+      "command": "bash scripts/stop_bot.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "silent", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Bot server (port 8001)",
+      "type": "shell",
+      "command": ".venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload --reload-dir app --reload-dir prompts --reload-include '*.txt' --reload-include '*.html'",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "reveal": "always", "group": "bot" },
+      "problemMatcher": {
+        "pattern": { "regexp": "^__never__$" },
+        "background": {
+          "beginsPattern": "Started server process",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "ngrok tunnel",
+      "type": "shell",
+      "command": "ngrok http 8001",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "reveal": "always", "group": "bot" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Unit tests (free, offline)",
+      "type": "shell",
+      "command": ".venv/bin/python -m pytest -q",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

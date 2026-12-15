@@ -1,0 +1,41 @@
+"""Data retention: delete reports, PDFs and chats older than DATA_RETENTION_DAYS."""
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import timedelta
+
+from app import db
+from app.config import settings
+from app.db import utcnow
+
+log = logging.getLogger("labbot.retention")
+
+
+def cleanup(days: int | None = None) -> dict:
+    days = settings.data_retention_days if days is None else days
+    cutoff = utcnow() - timedelta(days=days)
+    old = {"created_at": {"$lt": cutoff}}
+    counts: dict[str, int] = {}
+    counts["reports"] = db.col("reports").delete_many(old).deleted_count  # the PDF is inside the document
+    for name in ("messages", "outbox", "processed_ids", "handoffs", "ai_usage", "error_log"):
+        counts[name] = db.col(name).delete_many(old).deleted_count
+    # patients with no reports and no messages left
+    n = 0
+    for p in list(db.col("patients").find(old, {"_id": 1})):
+        if not db.col("reports").find_one({"phone": p["_id"]}, {"_id": 1}) and \
+                not db.col("messages").find_one({"phone": p["_id"]}, {"_id": 1}):
+            n += db.col("patients").delete_one({"_id": p["_id"]}).deleted_count
+    counts["patients"] = n
+    if any(counts.values()):
+        log.info("retention cleanup (>%d days): %s", days, counts)
+    return counts
+
+
+async def daily_cleanup_loop() -> None:
+    while True:
+        await asyncio.sleep(24 * 3600)
+        try:
+            cleanup()
+        except Exception:  # pragma: no cover
+            log.exception("retention cleanup failed")

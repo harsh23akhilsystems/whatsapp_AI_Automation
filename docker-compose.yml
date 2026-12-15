@@ -1,0 +1,12 @@
+services:
+  labbot:
+    build: .
+    ports:
+      - "8001:8000"
+    env_file: .env
+    environment:
+      # inside Docker, reach MongoDB on the host machine (where it already runs on 27017)
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://host.docker.internal:27017}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
