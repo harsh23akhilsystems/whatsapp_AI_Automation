@@ -52,7 +52,7 @@ async def post_to_webhook(app, payload: dict) -> int:  # noqa: ANN001
     headers = {"content-type": "application/json"}
     if settings.whatsapp_app_secret:
         headers["x-hub-signature-256"] = sign(body, settings.whatsapp_app_secret)
-    # In-process ASGI call: background tasks finish before this returns.
+    # In-process ASGI call; the turn itself runs on the queue (see sim_send).
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://sim") as c:
         r = await c.post("/webhook", content=body, headers=headers)
     return r.status_code
@@ -70,6 +70,8 @@ async def sim_send(req: SimSend, request: Request):
     code = await post_to_webhook(request.app, payload)
     if code != 200:
         raise HTTPException(502, f"webhook returned {code}")
+    from app.infra.queue import get_queue
+    await get_queue().drain(req.phone)  # the simulator shows the reply, so wait for the turn
     out = _outbox_rows(req.phone, last)
     replies = [o["text"] for o in out if o["kind"] in ("text", "interactive")]
     return {"webhook_status": code, "message_id": payload["entry"][0]["changes"][0]["value"]["messages"][0]["id"],

@@ -28,6 +28,10 @@ async def lifespan(app: FastAPI):
                            f"{type(e).__name__}. Is MongoDB running?") from e
     cleanup()
     task = asyncio.create_task(daily_cleanup_loop())
+    from app.conversation import requeue_unfinished
+    requeued = requeue_unfinished()  # messages received but not answered before a restart
+    if requeued:
+        log.info("answering %d message(s) left unanswered by the last shutdown", requeued)
     resumed = pipeline.resume_unfinished()  # reports left half-read by a restart
     if resumed:
         log.info("re-reading %d report(s) left unfinished by the last shutdown", resumed)
@@ -43,6 +47,13 @@ async def lifespan(app: FastAPI):
         log.warning("LIVE MODE: real WhatsApp messages will be sent (budget %d)", settings.live_message_budget)
     yield
     task.cancel()
+    from app.infra.http import close_all
+    from app.infra.queue import get_queue
+    try:
+        await asyncio.wait_for(get_queue().drain(), timeout=10)  # finish turns in progress
+    except asyncio.TimeoutError:
+        log.warning("shutdown: some turns unfinished; they are re-queued at the next start")
+    await close_all()
     for t in list(pipeline._TASKS):  # unfinished ones stay "processing" and resume on next start
         t.cancel()
 

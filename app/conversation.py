@@ -13,6 +13,8 @@ from app.config import settings
 from app import db
 from app.db import utcnow
 from app.utils import is_valid_phone, mask_phone, record_error
+from app.infra.executors import run_webhook_io
+from app.infra.idempotency import MongoIdempotencyStore
 from app.whatsapp.client import apply_status_update, get_client
 
 log = logging.getLogger("labbot.conversation")
@@ -30,13 +32,7 @@ def _phone_lock(phone: str) -> asyncio.Lock:
     return _locks[key]
 
 
-def mark_processed(message_id: str) -> bool:
-    """True if this id is new (and now recorded); False if it is a duplicate/retry."""
-    try:
-        db.col("processed_ids").insert_one({"_id": message_id, "created_at": utcnow()})
-        return True
-    except DuplicateKeyError:
-        return False
+_store = MongoIdempotencyStore()
 
 
 def _touch_patient(phone: str, profile_name: str | None) -> None:
@@ -46,23 +42,50 @@ def _touch_patient(phone: str, profile_name: str | None) -> None:
                                   upsert=True)
 
 
-async def process_payload(payload: dict) -> None:
+async def process_payload(payload: dict) -> list[str]:
+    """Called by the webhook: apply status updates, then claim each new message (idempotent, stored
+    durably) and put it on the turn queue. Returns the phones that got new messages. No LLM work here."""
+    from app.infra.queue import Inbound, get_queue
+    phones: list[str] = []
     try:
         for entry in payload.get("entry") or []:
             for change in entry.get("changes") or []:
                 value = change.get("value") or {}
-                for st in value.get("statuses") or []:
-                    errs = st.get("errors") or []
-                    err = "; ".join(f"{e.get('code')}: {e.get('title')}" for e in errs) or None
-                    apply_status_update(st.get("id", ""), st.get("status", ""), err)
-                    if st.get("status") == "failed":
-                        record_error("meta_status", f"message to {mask_phone(st.get('recipient_id'))} failed: {err}")
+                if value.get("statuses"):
+                    await run_webhook_io(_apply_statuses, value["statuses"])
                 contacts = {c.get("wa_id"): (c.get("profile") or {}).get("name") for c in value.get("contacts") or []}
                 for msg in value.get("messages") or []:
-                    await handle_message(msg, contacts.get(msg.get("from")))
-    except Exception as e:  # noqa: BLE001 - background task: never crash silently
+                    phone, wa_id = str(msg.get("from", "")), msg.get("id")
+                    if not wa_id or not is_valid_phone(phone):
+                        continue
+                    if not await run_webhook_io(_store.claim, wa_id, {"msg": msg, "name": contacts.get(phone)}):
+                        log.info("duplicate message %s ignored", wa_id[-8:])
+                        continue
+                    get_queue().enqueue(Inbound(phone, msg, contacts.get(phone)))
+                    phones.append(phone)
+    except Exception as e:  # noqa: BLE001 - never crash the webhook
         log.exception("webhook processing failed")
         record_error("webhook", f"{type(e).__name__}: {str(e)[:300]}")
+    return phones
+
+
+def _apply_statuses(statuses: list[dict]) -> None:
+    for st in statuses:
+        errs = st.get("errors") or []
+        err = "; ".join(f"{e.get('code')}: {e.get('title')}" for e in errs) or None
+        apply_status_update(st.get("id", ""), st.get("status", ""), err)
+        if st.get("status") == "failed":
+            record_error("meta_status", f"message to {mask_phone(st.get('recipient_id'))} failed: {err}")
+
+
+def requeue_unfinished() -> int:
+    """After a restart: messages that were stored but not answered go back on the queue."""
+    from app.infra.queue import Inbound, get_queue
+    events = _store.unfinished()
+    for ev in events:
+        msg = ev.get("msg") or {}
+        get_queue().enqueue(Inbound(str(msg.get("from", "")), msg, ev.get("name")))
+    return len(events)
 
 
 def _parse_inbound(msg: dict) -> tuple[str, str, str]:
@@ -78,40 +101,6 @@ def _parse_inbound(msg: dict) -> tuple[str, str, str]:
         r = it.get("button_reply") or it.get("list_reply") or {}
         return (r.get("title") or "").strip(), (r.get("id") or "").strip()[:200], mtype
     return "", "", mtype
-
-
-async def handle_message(msg: dict, profile_name: str | None = None) -> None:
-    phone, wa_id = str(msg.get("from", "")), msg.get("id")
-    if not wa_id or not is_valid_phone(phone):
-        return
-    if not mark_processed(wa_id):  # Meta retries / duplicate deliveries
-        log.info("duplicate message %s ignored", wa_id[-8:])
-        return
-
-    from app import flow
-    client = get_client()
-    async with _phone_lock(phone):
-        _touch_patient(phone, profile_name)  # opens the 24h window
-        await client.mark_read(wa_id, typing=True)
-        flushed = await flow.flush_for(phone)  # a report waiting for the window: PDF + summary now
-
-        body, iid, mtype = _parse_inbound(msg)
-        if not body and not iid:
-            memory.save_message(phone, "in", f"[{mtype}]", msg_type=mtype or "unknown", wa_message_id=wa_id)
-            await client.send_text(phone, MEDIA_REPLY)
-            memory.save_message(phone, "out", MEDIA_REPLY, meta={"kind": "media_reply"})
-            return
-
-        in_id = memory.save_message(phone, "in", body or iid, msg_type="text", wa_message_id=wa_id,
-                                    meta={"interactive_id": iid} if iid else None)
-        if bot_paused(phone) and not G.is_emergency(body):
-            log.info("bot paused for %s (lab team handling); message stored only", mask_phone(phone))
-            return
-        if flushed:
-            from app.ai.router import route
-            if route(body, iid).intent in ("greeting", "thanks", "get_report"):  # the summary just sent is the answer
-                return
-        await respond(phone, body, interactive_id=iid, inbound_id=in_id)
 
 
 async def respond(phone: str, text: str, *, interactive_id: str = "", inbound_id: int | None = None,

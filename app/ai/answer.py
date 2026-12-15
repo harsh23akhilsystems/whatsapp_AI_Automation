@@ -380,7 +380,8 @@ async def answer_message(phone: str, text: str, *, inbound_id: int | None = None
     for attempt in range(2):  # first answer + at most one regeneration
         try:
             data = await get_llm().chat_json(messages, purpose="answer", phone=phone, schema=schemas.ANSWER,
-                                            cache=True)
+                                            cache=True, max_tokens=settings.answer_max_tokens,
+                                            timeout=settings.answer_timeout_s)
         except LLMError as e:
             log.warning("LLM failed for %s: %s", mask_phone(phone), e)
             fb = grounded_fallback(question, tests, lang)

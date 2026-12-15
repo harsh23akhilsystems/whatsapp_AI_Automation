@@ -17,6 +17,8 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.infra.http import shared_client
+
 from app.config import settings
 from pymongo import ReturnDocument
 
@@ -88,8 +90,9 @@ class WhatsAppClient:
     def _headers(self) -> dict:
         return {"Authorization": f"Bearer {settings.whatsapp_token}"}
 
-    def _http(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(transport=self._transport, timeout=30)
+    def _http(self) -> _Borrowed:
+        """The shared pooled client (connections are reused); `async with` does not close it."""
+        return _Borrowed(shared_client(self._transport, timeout=30))
 
     def _new_outbox(self, phone: str, kind: str, payload: dict, text_: str, pdf_report_id: str | None,
                     report_id: str | None, status: str = "queued") -> int:
@@ -265,6 +268,17 @@ class WhatsAppClient:
                                 headers=self._headers())
         except httpx.HTTPError as e:
             log.warning("mark_read failed: %s", type(e).__name__)
+
+
+class _Borrowed:
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._c = client
+
+    async def __aenter__(self) -> httpx.AsyncClient:
+        return self._c
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
 
 
 def pdf_already_sent(phone: str, report_id: str) -> dict | None:

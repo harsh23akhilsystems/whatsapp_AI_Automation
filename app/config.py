@@ -62,6 +62,12 @@ class Settings:
     lab_address: str = ""
     lab_home_collection: str = ""
     max_message_chars: int = 700
+    debounce_ms: int = 1200            # merge a burst of messages from one person into one turn
+    max_debounce_ms: int = 2500
+    worker_concurrency: int = 32       # turns running at once (across all patients)
+    queue_inline: bool = False         # tests: the webhook waits for the turn to finish
+    answer_max_tokens: int = 1200
+    answer_timeout_s: float = 12.0
     template_has_name_param: bool = False
 
     live_message_budget: int = 5
@@ -144,6 +150,12 @@ def load_settings() -> Settings:
         lab_address=_env("LAB_ADDRESS", ""),
         lab_home_collection=_env("LAB_HOME_COLLECTION", ""),
         max_message_chars=_int("MAX_MESSAGE_CHARS", 700),
+        debounce_ms=_int("DEBOUNCE_MS", 1200),
+        max_debounce_ms=_int("MAX_DEBOUNCE_MS", 2500),
+        worker_concurrency=_int("WORKER_CONCURRENCY", 32),
+        queue_inline=_env("QUEUE_INLINE", "false").lower() in ("1", "true", "yes"),
+        answer_max_tokens=_int("ANSWER_MAX_TOKENS", 1200),
+        answer_timeout_s=float(_env("ANSWER_TIMEOUT_S", "12") or 12),
         template_has_name_param=_bool("TEMPLATE_HAS_NAME_PARAM", False),
         live_message_budget=_int("LIVE_MESSAGE_BUDGET", 5),
         live_allowed_numbers=allowed,

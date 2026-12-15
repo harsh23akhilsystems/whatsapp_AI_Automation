@@ -1,0 +1,103 @@
+"""One turn = one person's burst of messages, handled in order. Orchestration only:
+mark read + typing, store inbound, deliver a waiting report, then answer each group of messages."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from dataclasses import dataclass
+
+from app.ai import guardrails as G
+from app.ai import memory
+from app.ai.answer import MEDIA_REPLY, bot_paused
+from app.infra.idempotency import MongoIdempotencyStore
+from app.infra.queue import Inbound
+from app.infra.timing import Trace
+from app.utils import mask_phone
+from app.whatsapp.client import get_client
+
+log = logging.getLogger("labbot.worker")
+_store = MongoIdempotencyStore()
+
+
+@dataclass
+class Group:
+    """Consecutive text messages merged into one question turn; a button/list tap is its own group."""
+    text: str
+    interactive_id: str
+    inbound_id: int
+    media_only: bool = False
+    received_at: float = 0.0     # monotonic time the last message of the group arrived
+
+
+def _group(stored: list[tuple[str, str, str, int]], arrived: list[float]) -> list[Group]:
+    groups: list[Group] = []
+    for (body, iid, mtype, in_id), at in zip(stored, arrived):
+        if not body and not iid:
+            groups.append(Group("", "", in_id, media_only=True, received_at=at))
+        elif iid or not groups or groups[-1].interactive_id or groups[-1].media_only:
+            groups.append(Group(body, iid, in_id, received_at=at))
+        else:  # merge texts sent in a burst: "mera cholestrol high h ya low" + "non- hdl cholesterol kitna h"
+            groups[-1] = Group(groups[-1].text + "\n" + body, "", in_id, received_at=at)
+    return groups
+
+
+def _store_inbound(phone: str, batch: list[Inbound]) -> list[tuple[str, str, str, int]]:
+    from app.conversation import _parse_inbound, _touch_patient
+    _touch_patient(phone, batch[-1].profile_name)  # opens the 24h window
+    out = []
+    for item in batch:
+        body, iid, mtype = _parse_inbound(item.message)
+        wa_id = item.message.get("id")
+        if not body and not iid:
+            in_id = memory.save_message(phone, "in", f"[{mtype}]", msg_type=mtype or "unknown", wa_message_id=wa_id)
+        else:
+            in_id = memory.save_message(phone, "in", body or iid, msg_type="text", wa_message_id=wa_id,
+                                        meta={"interactive_id": iid} if iid else None)
+        out.append((body, iid, mtype, in_id))
+    return out
+
+
+async def _answer_group(phone: str, g: Group, flushed: bool) -> str:
+    from app.ai.router import route
+    from app.conversation import respond
+    client = get_client()
+    if g.media_only:
+        await client.send_text(phone, MEDIA_REPLY)
+        memory.save_message(phone, "out", MEDIA_REPLY, meta={"kind": "media_reply"})
+        return "media"
+    if bot_paused(phone) and not G.is_emergency(g.text):
+        log.info("staff are handling %s: message stored only", mask_phone(phone))
+        return "staff"
+    if flushed and route(g.text, g.interactive_id).intent in ("greeting", "thanks", "get_report"):
+        return "summary_was_answer"
+    await respond(phone, g.text, interactive_id=g.interactive_id, inbound_id=g.inbound_id)
+    return "answered"
+
+
+async def run_turn(phone: str, batch: list[Inbound]) -> None:
+    from app import flow
+    from app.conversation import _phone_lock, send_fallback
+    trace = Trace(mask_phone(phone), min(i.received_at for i in batch))
+    client = get_client()
+    results: list[str] = []
+    async with _phone_lock(phone):
+        try:
+            last_id = batch[-1].message.get("id", "")
+            with trace.stage("ack"):  # blue ticks + "typing…" as soon as the job starts
+                await client.mark_read(last_id, typing=True)
+            with trace.stage("load"):
+                stored = await asyncio.to_thread(_store_inbound, phone, batch)
+                flushed = await flow.flush_for(phone)
+            with trace.stage("answer"):
+                for g in _group(stored, [i.received_at for i in batch]):
+                    results.append(await _answer_group(phone, g, flushed))
+                    trace.reply_ms.append(round((time.monotonic() - g.received_at) * 1000, 1))
+        except Exception:  # noqa: BLE001 - every message gets a reply
+            log.exception("turn crashed for %s", mask_phone(phone))
+            await send_fallback(phone)
+            results.append("fallback")
+        finally:
+            for item in batch:
+                await asyncio.to_thread(_store.done, item.message.get("id", ""))
+    trace.finish(messages=len(batch), results=results)

@@ -6,7 +6,7 @@ import hmac
 import json
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
 from app.config import settings
@@ -38,7 +38,7 @@ async def verify(hub_mode: str | None = Query(None, alias="hub.mode"),
 
 
 @router.post("/webhook")
-async def receive(request: Request, background: BackgroundTasks):
+async def receive(request: Request):
     body = await request.body()
     if settings.whatsapp_mode != "mock":
         if not settings.whatsapp_app_secret:
@@ -51,6 +51,10 @@ async def receive(request: Request, background: BackgroundTasks):
         payload = json.loads(body or b"{}")
     except json.JSONDecodeError:
         raise HTTPException(400, "invalid JSON")
-    # acknowledge immediately; Meta retries if we are slow
-    background.add_task(process_payload, payload)
+    # claim + enqueue only (milliseconds); the turn worker answers. Meta retries if we are slow.
+    phones = await process_payload(payload)
+    if settings.queue_inline:  # tests / simulator: wait for the answer before returning
+        from app.infra.queue import get_queue
+        for phone in set(phones):
+            await get_queue().drain(phone)
     return {"status": "ok"}

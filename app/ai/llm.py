@@ -182,8 +182,36 @@ class AnthropicLLM:
 _llm: LLMProtocol = AnthropicLLM()
 
 
+class BreakerLLM:
+    """Wraps any LLM: fails fast (LLMError) while the provider is down, so replies fall back to
+    templates built from the report instead of waiting on timeouts."""
+
+    def __init__(self, inner: LLMProtocol) -> None:
+        from app.infra.breaker import CircuitBreaker
+        self.inner = inner
+        self.breaker = CircuitBreaker(failures=4, cooldown_s=30)
+
+    async def chat_json(self, messages: list[dict], **kw: Any) -> dict:
+        if self.breaker.is_open:
+            raise LLMError("circuit open: AI temporarily unavailable")
+        try:
+            out = await self.inner.chat_json(messages, **kw)
+        except LLMError as e:
+            if not str(e).startswith(("bad request", "invalid JSON", "model declined", "reply cut off")):
+                self.breaker.failure()  # outages / timeouts / rate limits, not content problems
+            raise
+        self.breaker.success()
+        return out
+
+
+_wrapped: BreakerLLM | None = None
+
+
 def get_llm() -> LLMProtocol:
-    return _llm
+    global _wrapped
+    if _wrapped is None or _wrapped.inner is not _llm:
+        _wrapped = BreakerLLM(_llm)
+    return _wrapped
 
 
 def set_llm(impl: LLMProtocol) -> None:
