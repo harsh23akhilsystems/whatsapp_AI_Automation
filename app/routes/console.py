@@ -22,7 +22,8 @@ router = APIRouter()
 def info():
     """Public, no secrets: lets the page show which mode it is in."""
     return {"mode": settings.whatsapp_mode, "lab_name": settings.lab_name,
-            "simulator": settings.simulator_enabled, "ai_ready": settings.llm_enabled}
+            "simulator": settings.simulator_enabled, "ai_ready": settings.llm_enabled,
+            "consent_required": settings.consent_required}
 
 
 @router.get("/console/chat/{phone}")

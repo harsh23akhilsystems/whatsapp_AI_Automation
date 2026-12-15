@@ -162,3 +162,33 @@ def test_first_name_and_filename():
     assert delivery.first_name("Mr. RAHUL kumar sharma") == "Rahul"
     assert delivery.first_name("") == "there"
     assert delivery.report_filename("14-12-2026", "Baby Anaya") == "TestLab_Report_Anaya_14-Dec-2026.pdf"
+
+
+async def test_upload_without_consent_is_held_and_reupload_with_consent_sends_it(client, fake_llm, monkeypatch,
+                                                                                    sample_pdf):
+    """Bug: 'Send to WhatsApp' without the consent tick did nothing, and re-uploading the same PDF with the
+    tick was treated as a duplicate, so the report was never sent."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "consent_required", True)
+    pdf = sample_pdf.read_bytes()
+    r = await client.post("/reports/ingest", headers={"X-API-Key": "lab-key"}, data={"phone": PH},
+                          files={"pdf_file": ("r.pdf", pdf, "application/pdf")})
+    j = r.json()
+    assert j["delivery_status"] == "consent:missing" and j["consent_ok"] is False and not template_rows()
+    r = await client.post("/reports/ingest", headers={"X-API-Key": "lab-key"},
+                          data={"phone": PH, "whatsapp_opt_in": "true", "opt_in_source": "lab_console"},
+                          files={"pdf_file": ("r.pdf", pdf, "application/pdf")})
+    j = r.json()
+    assert j["duplicate"] and j["delivery_status"].startswith("template:sent") and j["consent_ok"]
+    assert len(template_rows()) == 1
+    r = await client.post("/reports/ingest", headers={"X-API-Key": "lab-key"},
+                          data={"phone": PH, "whatsapp_opt_in": "true"},
+                          files={"pdf_file": ("r.pdf", pdf, "application/pdf")})
+    assert r.json()["delivery_status"] == "duplicate_upload" and len(template_rows()) == 1  # never twice
+
+
+async def test_console_knows_consent_is_required(client):
+    info = (await client.get("/console/info")).json()
+    assert info["consent_required"] is False  # tests run with CONSENT_REQUIRED=false
+    page = (await client.get("/")).text
+    assert "is not ticked" in page and "NOT sent: no WhatsApp consent" in page

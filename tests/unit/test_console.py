@@ -9,7 +9,7 @@ async def test_page_and_info_are_public_without_secrets(client):
     r = await client.get("/")
     assert r.status_code == 200 and "Send to WhatsApp" in r.text
     info = (await client.get("/console/info")).json()
-    assert info["mode"] == "mock" and set(info) == {"mode", "lab_name", "simulator", "ai_ready"}
+    assert info["mode"] == "mock" and set(info) == {"mode", "lab_name", "simulator", "ai_ready", "consent_required"}
 
 
 async def test_chat_and_media_need_admin_key(client):

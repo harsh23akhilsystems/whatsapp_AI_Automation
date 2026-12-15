@@ -40,6 +40,17 @@ def _safe_id(rid: str) -> str:
     return rid
 
 
+def _record_opt_in(phone: str, opt_in: str, source: str) -> None:
+    if opt_in in ("1", "true", "yes", "on", "y"):
+        if consent.status(phone) == "out" and source != "patient_request":
+            audit.log("consent_in_ignored", phone=phone, actor="lab_upload",
+                      details={"why": "patient opted out on WhatsApp; only the patient can opt back in"})
+        else:
+            consent.record(phone, "in", source, actor="lab_upload")
+    elif opt_in in ("0", "false", "no", "off", "n"):
+        consent.record(phone, "out", source, actor="lab_upload")
+
+
 def _num(v: object) -> float | None:
     try:
         return float(str(v)) if v not in (None, "") else None
@@ -105,6 +116,7 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
              "patient_age": _num(data.get("patient_age"))}
     opt_in = str(data.get("whatsapp_opt_in") or "").strip().lower()  # captured at registration / billing
     opt_in_source = str(data.get("opt_in_source") or "lab_registration").strip()[:60]
+    _record_opt_in(phone, opt_in, opt_in_source)  # before any early return (e.g. a re-upload of the same PDF)
     if doctor["doctor_phone"]:
         dp = normalize_phone(doctor["doctor_phone"])
         dp = "91" + dp if len(dp) == 10 else dp
@@ -134,11 +146,16 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
             raise HTTPException(422, "the PDF is damaged or protected and could not be opened") from None
         sha = pipeline.pdf_hash(pdf_bytes)
         same = db.col("reports").find_one({"phone": phone, "pdf_sha256": sha},
-                                          {"report_id": 1, "extraction.status": 1, "parse_status": 1})
-        if same and not data.get("report_id"):  # the same PDF uploaded again: nothing new to send
+                                          {"report_id": 1, "extraction.status": 1, "parse_status": 1,
+                                           "template_sent": 1})
+        if same and not data.get("report_id"):  # the same PDF uploaded again
+            delivery_status = "duplicate_upload"
+            if not same.get("template_sent") and consent.may_message(phone):
+                delivery_status = await deliver_on_ready(same["report_id"])  # held earlier (e.g. no consent): send now
             return {"report_id": same["report_id"], "parse_status": same.get("parse_status"), "duplicate": True,
                     "extraction_status": (same.get("extraction") or {}).get("status"),
-                    "delivery_status": "duplicate_upload", "mode": settings.whatsapp_mode}
+                    "delivery_status": delivery_status, "mode": settings.whatsapp_mode,
+                    "consent_ok": consent.may_message(phone)}
         cached = db.col("reports").find_one(  # same file already read for this patient: reuse, no AI cost
             {"phone": phone, "pdf_sha256": sha, "extraction.status": "completed"},
             {"raw_text": 1, "structured": 1, "parse_status": 1, "extraction": 1, "report_id": 1})
@@ -168,14 +185,6 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         {"$setOnInsert": {"created_at": now, "last_inbound_at": None, **({} if patient_name else {"name": None})},
          **({"$set": {"name": patient_name}} if patient_name else {})},
         upsert=True)
-    if opt_in in ("1", "true", "yes", "on", "y"):
-        if consent.status(phone) == "out" and opt_in_source != "patient_request":
-            audit.log("consent_in_ignored", phone=phone, actor="lab_upload",
-                      details={"why": "patient opted out on WhatsApp; only the patient can opt back in"})
-        else:
-            consent.record(phone, "in", opt_in_source, actor="lab_upload")
-    elif opt_in in ("0", "false", "no", "off", "n"):
-        consent.record(phone, "out", opt_in_source, actor="lab_upload")
     try:
         db.insert("reports", {"report_id": report_id, "phone": phone, "patient_name": patient_name,
                               "report_date": report_date, "test_names": test_names,
@@ -198,4 +207,5 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
             "extraction_status": extraction.get("status"), "total_pages": extraction.get("total_pages"),
             "processed_pages": extraction.get("processed_pages"),
             "unreadable_pages": extraction.get("unreadable_pages", []) + extraction.get("failed_pages", []),
-            "delivery_status": delivery_status, "mode": settings.whatsapp_mode}
+            "delivery_status": delivery_status, "mode": settings.whatsapp_mode,
+            "consent_ok": consent.may_message(phone)}

@@ -71,6 +71,7 @@ h2{font-size:17px;margin:0;font-weight:700}.hint{color:var(--muted);font-size:13
 .cempty{margin:auto;color:var(--muted);text-align:center;font-size:14px}
 .reply{display:flex;gap:8px;margin-top:14px}.reply .inp{flex:1;font-size:14.5px}
 .rsend{height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}
+.consent{display:flex;gap:10px;align-items:center;margin:12px 0 4px;padding:10px 12px;border:1px solid #f0c36d;background:#fff8e6;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer}.consent input{width:18px;height:18px;accent-color:#0b6e5f}
 </style></head><body>
 <header><div class="brandrow"><span data-i="file"></span>Lab Report → WhatsApp</div>
 <div id="mode" class="badge"><i></i><span>…</span></div><span class="sp"></span>
@@ -178,10 +179,19 @@ drop.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
 function pick(f){if(!f)return;if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){result('err',[['x','Please choose a PDF file.']]);return}
  if(f.size>15*1024*1024){result('err',[['x','This PDF is larger than 15 MB.']]);return}file=f;setDrop(f)}
 
-function deliveryLines(d,mode){
+const NO_CONSENT=['x','NOT sent: no WhatsApp consent is recorded for this number. If the patient agreed, tick "Patient agreed to receive reports on WhatsApp" and press Send to WhatsApp again: the held report is sent then.'];
+function deliveryLines(d,mode,consentOk){
+ if(d.startsWith('consent:'))return [NO_CONSENT];
+ if(d==='after_processing'&&consentOk===false)return [NO_CONSENT];
+ if(d==='duplicate_upload')return [['info','This exact PDF was already sent to this number, so it was not sent again.']];
  if(mode==='mock'){
-  if(d.includes('document:pending'))return [['phone','Test mode: the greeting is shown in the chat. Like real WhatsApp, the PDF follows when the patient replies — type any message below the chat as the patient.']];
-  return [['phone','Test mode: the greeting and PDF are shown in the chat as a preview. Nothing was sent to a real phone.']]}
+  if(d.includes('pdf:after_reply'))return [['phone','Test mode: the greeting is shown in the chat. Like real WhatsApp, the PDF follows when the patient replies — type any message below the chat as the patient.']];
+  if(d==='after_processing')return [['phone','Test mode: the report is sent (as a preview in the chat) as soon as reading finishes. Nothing goes to a real phone.']];
+  return [['phone','Test mode: the report message and PDF are shown in the chat as a preview. Nothing was sent to a real phone.']]}
+ if(d==='after_processing')return [['clock','The report is sent on WhatsApp automatically as soon as reading finishes.']];
+ if(d.startsWith('template:sent')&&!d.includes('pdf:after_reply')&&!d.includes('fallback'))return [['check-circle','Report sent on WhatsApp with the PDF attached. The patient\'s questions are answered automatically.']];
+ if(d.includes('pdf:after_reply'))return [['check-circle','Greeting sent on WhatsApp.'],['clock','The PDF follows as soon as the patient replies (the approved report template is not set up yet).']];
+ if(d.includes('fallback'))return [['info','The report template could not be used ('+d+'). Staff were alerted; see the dashboard.']];
  if(mode==='dry_run')return [['info','Dry run: the WhatsApp request was prepared but NOT sent.']];
  if(d.startsWith('document:sent')||d.startsWith('text:sent'))return [['check-circle','PDF sent on WhatsApp. The patient\'s questions are answered by the AI automatically.']];
  if(d.includes('document:pending'))return [['check-circle','Greeting sent on WhatsApp.'],['clock','WhatsApp rule: the PDF is sent automatically as soon as the patient replies (any message).']];
@@ -196,6 +206,7 @@ $('f').onsubmit=async e=>{
  if(!labKey()){$('keys').open=true;result('err',[['key','Enter your lab key first (Access keys, below).']]);return}
  if(phone.length<11||phone.length>15){result('err',[['x','Please enter a valid WhatsApp number, e.g. 98765 43210.']]);return}
  if(!file){result('err',[['x','Please choose the report PDF.']]);return}
+ if(INFO.consent_required&&!$('optin').checked&&!confirm('The box "Patient agreed to receive reports on WhatsApp" is not ticked.\n\nWithout consent the report is saved but NOT sent.\n\nPress Cancel to go back and tick it, or OK to save without sending.'))return;
  if(INFO.mode==='live'&&!confirm('LIVE MODE: this sends a real WhatsApp message to '+fmtPhone(phone)+' and uses your live message budget. Send?'))return;
  const fd=new FormData();fd.append('phone',phone);fd.append('pdf_file',file);
  if($('optin').checked){fd.append('whatsapp_opt_in','true');fd.append('opt_in_source','lab_console')}
@@ -218,8 +229,9 @@ $('f').onsubmit=async e=>{
    :st==='failed'?['info','No test values could be read from this PDF. The patient will be asked to contact the lab.']
    :st==='partially_completed'?['info','Report read: '+j.tests_found+' test values from '+j.processed_pages+' of '+np+' pages. Pages '+miss.join(', ')+' could not be read.']
    :['check-circle','Report read: '+j.tests_found+' test values found'+(np?' on '+np+' pages':'')+'.'];
-  const bad=j.delivery_status.includes('blocked')||j.delivery_status.includes('failed');
-  result(bad?'err':'ok',[read,...deliveryLines(j.delivery_status,j.mode)]);
+  const ds=j.delivery_status||'';
+  const bad=ds.includes('blocked')||ds.includes('failed')||ds.startsWith('consent:')||(ds==='after_processing'&&j.consent_ok===false);
+  result(bad?'err':'ok',[read,...deliveryLines(ds,j.mode,j.consent_ok)]);
   file=null;$('file').value='';setDrop(null);
   openChat(phone);loadRecent();
  }catch(err){result('err',[['x','Network error: '+err.message]])}
