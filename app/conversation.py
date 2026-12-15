@@ -136,6 +136,18 @@ async def _respond(phone: str, text: str, *, interactive_id: str = "", inbound_i
     await deliver(phone, ans, text, after_ready=after_ready)
 
 
+def _queue_review(phone: str, ans, outbox_id: int) -> None:  # noqa: ANN001
+    from app.safety import review
+    from_ai = any(e.startswith("source:") for e in ans.events)
+    events = list(ans.events) + (["critical"] if "critical_discussed" in ans.events else [])
+    review.queue(phone, review.reason_for(events, from_ai), outbox_id=outbox_id, intent=ans.intent)
+
+
+def kb_version() -> str:
+    from app.knowledge.kb_repository import get_kb
+    return str(getattr(get_kb(), "version", "") or "")
+
+
 async def deliver(phone: str, ans, text: str, after_ready: bool = False) -> None:  # noqa: ANN001 - Answer (import cycle)
     """Send a prepared answer (PDF, or text parts + buttons on the last part) and store it."""
     from app import flow
@@ -165,10 +177,14 @@ async def deliver(phone: str, ans, text: str, after_ready: bool = False) -> None
         out = R.Out(part, ans.buttons if last else [], ans.list_button if last else "",
                     ans.sections if last else [])
         res = await flow.send_out(phone, out)
+        if last:
+            _queue_review(phone, ans, res.outbox_id)
         memory.save_message(phone, "out", part, meta={
             "handoff": ans.handoff, "language": ans.language, "used_tests": ans.used_tests,
             "events": ans.events, "intent": ans.intent, "after_ready": after_ready,
             "disclaimer": "disclaimer" in ans.events and last, "disclaimer_report": ans.disclaimer_report if last else None,
-            "buttons": [b[0] for b in out.buttons], "outbox_id": res.outbox_id})
+            "buttons": [b[0] for b in out.buttons], "outbox_id": res.outbox_id,
+            "population_note": ans.population_note if last else "",
+            "prompt_version": settings.prompt_version, "kb_version": kb_version()})
     log.info("replied to %s (intent=%s, parts=%d, events=%s)", mask_phone(phone), ans.intent or "-", len(parts),
              ",".join(ans.events) or "-")

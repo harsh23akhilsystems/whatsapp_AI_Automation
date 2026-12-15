@@ -8,6 +8,9 @@
 #         doctor = usual specialist; retest_months; fasting_hours (null = not needed); si = unit conversion
 
 version: 1
+# Pathologist sign-off (required before go-live; the bot warns at startup and in CI until both are set):
+reviewed_by: ""        # e.g. "Dr. A. Sharma, MD Pathology"
+reviewed_on: ""        # YYYY-MM-DD
 
 groups:
   lipid:

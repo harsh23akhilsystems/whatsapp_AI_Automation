@@ -22,6 +22,7 @@ from app.ai import replies as R
 from app.config import settings
 from app.delivery import report_filename, window_open
 from app.reports import catalog as C
+from app.safety import critical
 from app.utils import mask_phone
 from app.whatsapp.client import get_client
 
@@ -114,8 +115,8 @@ async def deliver_on_ready(report_id: str) -> str:
     phone = rep["phone"]
     if state == "needs_review":
         await alerts.alert("needs_review", phone, report_id=report_id, reason="extraction incomplete")
-    elif any(t["severity"] == "critical" for t in enriched(rep)):
-        await alerts.alert("critical_value", phone, report_id=report_id, reason="critical value(s)")
+    else:
+        await critical.on_critical(phone, report_id, enriched(rep), "report_ready")
     lang = patient_lang(phone)
     done = [await D.send_report(rep, lang)]
     if window_open(phone) and done[0].startswith("template:") and "already" not in done[0]:

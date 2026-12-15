@@ -65,10 +65,11 @@ async def generate(ctx: TurnContext, question: str, *, focus: list[dict], task: 
                    cards: bool = False, intent: str = "open_question") -> Reply | None:
     system = A.load_system_prompt(ctx.report, ctx.older, ctx.tests)
     hist = await asyncio.to_thread(memory.history, ctx.phone, settings.history_turns, ctx.inbound_id)
-    turn = _user_turn(ctx, question, focus if cards else [], task, kb_notes(focus))
+    notes = kb_notes(focus)
+    turn = _user_turn(ctx, question, focus if cards else [], task, notes)
     messages = [{"role": "system", "content": system}, *hist, {"role": "user", "content": turn}]
     allowed = A.allowed_numbers([ctx.report, *ctx.older], ctx.recent_texts + [ctx.text]) | \
-        G.numbers_in(A._report_json(ctx.report, ctx.tests))
+        G.numbers_in(A._report_json(ctx.report, ctx.tests)) | G.numbers_in(notes + "\n" + task)
     events: list[str] = []
     for attempt in range(2):
         try:

@@ -7,34 +7,39 @@
 #
 #   match: regular expression matched against the test name (case-insensitive)
 #   low / high: critical below `low` or above `high` (either can be omitted)
+#
+# Sign-off (required before go-live; the bot warns at startup and in CI until both are set):
 
-- name: Potassium
-  match: '\bpotassium\b|^k\+?$'
-  units: [mmol/l, meq/l]
-  low: 2.8
-  high: 6.2
-- name: Sodium
-  match: '\bsodium\b|^na\+?$'
-  units: [mmol/l, meq/l]
-  low: 120
-  high: 160
-- name: Hemoglobin
-  match: 'h(a)?emoglobin|^hb$|^hgb$'
-  units: [g/dl]
-  low: 7.0
-  high: 20.0
-- name: Glucose
-  match: 'glucose|blood sugar'
-  units: [mg/dl]
-  low: 50
-  high: 400
-- name: Platelet count
-  match: 'platelet'
-  units: [/cumm, /ul, /µl, cells/cumm, /mm3]
-  low: 50000
-  high: 1000000
-- name: Platelet count (thousands)
-  match: 'platelet'
-  units: [10^3/ul, 10^3/µl, x10^3/ul, thou/ul, 10³/µl]
-  low: 50
-  high: 1000
+reviewed_by: ""        # e.g. "Dr. A. Sharma, MD Pathology"
+reviewed_on: ""        # YYYY-MM-DD
+rules:
+  - name: Potassium
+    match: '\bpotassium\b|^k\+?$'
+    units: [mmol/l, meq/l]
+    low: 2.8
+    high: 6.2
+  - name: Sodium
+    match: '\bsodium\b|^na\+?$'
+    units: [mmol/l, meq/l]
+    low: 120
+    high: 160
+  - name: Hemoglobin
+    match: 'h(a)?emoglobin|^hb$|^hgb$'
+    units: [g/dl]
+    low: 7.0
+    high: 20.0
+  - name: Glucose
+    match: 'glucose|blood sugar'
+    units: [mg/dl]
+    low: 50
+    high: 400
+  - name: Platelet count
+    match: 'platelet'
+    units: [/cumm, /ul, /µl, cells/cumm, /mm3]
+    low: 50000
+    high: 1000000
+  - name: Platelet count (thousands)
+    match: 'platelet'
+    units: [10^3/ul, 10^3/µl, x10^3/ul, thou/ul, 10³/µl]
+    low: 50
+    high: 1000

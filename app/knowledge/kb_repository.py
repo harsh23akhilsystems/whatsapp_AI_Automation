@@ -48,6 +48,9 @@ class KnowledgeBase(Protocol):
 class YamlKnowledgeBase:
     def __init__(self, path: Path = KB_PATH) -> None:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        self.version = str(data.get("version", ""))
+        self.reviewed_by = str(data.get("reviewed_by") or "")
+        self.reviewed_on = str(data.get("reviewed_on") or "")
         self.tests = {t["code"]: KBTest(**t) for t in data["tests"]}
         self.groups = {k: KBGroup(key=k, **v) for k, v in data["groups"].items()}
         self._by_category = {g.category: g for g in self.groups.values()}

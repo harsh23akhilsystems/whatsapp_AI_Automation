@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app import alerts
+from app import alerts, audit
 from app.ai import answer as A
 from app.domain.models import Question, Reply, TurnContext
 from app.handlers.base import IntentHandler
@@ -18,4 +18,5 @@ class Emergency(IntentHandler):
 
     async def handle(self, ctx: TurnContext, q: Question) -> Reply:
         await alerts.alert("emergency", ctx.phone, reason="emergency words in a message")
+        audit.log("emergency_detected", phone=ctx.phone, details={"source": "understanding"})
         return Reply(A.msg_emergency(ctx.lang), intent=self.name, events=["emergency"])

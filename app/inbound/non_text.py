@@ -16,7 +16,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from app import alerts, audit, db
+from app import audit, db
 from app.ai import memory
 from app.config import settings
 from app.utils import mask_phone, record_error
@@ -203,8 +203,8 @@ def _reaction(phone: str, msg: dict) -> Outcome:
     db.col("messages").update_many({"phone": phone, "meta.outbox_id": row["_id"]}, {"$set": {"feedback": fb}})
     events = [f"feedback_{'up' if score > 0 else 'down' if score < 0 else 'other'}"]
     if score < 0:
-        asyncio.get_running_loop().create_task(
-            alerts.alert("review", phone, reason=f"👎 on reply #{row['_id']} (outbox)"))
+        from app.safety import review
+        review.queue(phone, "feedback_down", outbox_id=row["_id"])
     return Outcome("reaction", status="ignored", events=events)
 
 

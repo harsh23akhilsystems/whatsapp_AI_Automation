@@ -64,6 +64,8 @@ class Settings:
     media_vision: bool = False              # read photos of reports with Claude (paid call per photo)
     max_media_mb: float = 10.0
     reply_watchdog_minutes: float = 5.0     # inbound message without an outcome after this -> staff alert
+    critical_callback_minutes: int = 60     # critical value -> staff must call the patient back within this
+    review_sample_pct: float = 5.0          # share of AI replies put in the review queue at random
     template_language: str = "en_US"
     template_language_hi: str = ""      # language code of the Hindi variant, e.g. "hi" (empty = English only)
     template_params: str = ""           # what fills {{1}},{{2}},..: e.g. "name,tests,date" ("" for hello_world)
@@ -165,6 +167,8 @@ def load_settings() -> Settings:
         media_vision=_bool("MEDIA_VISION", False),
         max_media_mb=float(_env("MAX_MEDIA_MB", "10") or 10),
         reply_watchdog_minutes=float(_env("REPLY_WATCHDOG_MINUTES", "5") or 5),
+        critical_callback_minutes=int(_env("CRITICAL_CALLBACK_MINUTES", "60") or 60),
+        review_sample_pct=float(_env("REVIEW_SAMPLE_PCT", "5") or 5),
         template_language=_env("TEMPLATE_LANGUAGE", "en_US"),
         template_language_hi=_env("TEMPLATE_LANGUAGE_HI", ""),
         template_params=_env("TEMPLATE_PARAMS", ""),

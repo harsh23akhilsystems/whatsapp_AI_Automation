@@ -1,11 +1,11 @@
-"""Critical values answered in chat also alert the lab (once per report; see alerts.alert)."""
+"""Critical values answered in chat run the critical-value protocol (once per report; app/safety/critical.py)."""
 from __future__ import annotations
 
-from app import alerts
 from app.domain.models import TurnContext
+from app.safety import critical
 
 
 async def alert_if_critical(ctx: TurnContext, tests: list[dict]) -> None:
     if any(t.get("severity") == "critical" for t in tests):
-        await alerts.alert("critical_value", ctx.phone, report_id=ctx.report.get("report_id"),
-                           reason="patient asked about a critical value")
+        ctx.extra["critical_discussed"] = True
+        await critical.on_critical(ctx.phone, ctx.report.get("report_id") or "", tests, "chat")

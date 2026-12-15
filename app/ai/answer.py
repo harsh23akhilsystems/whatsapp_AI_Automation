@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from app import alerts, db
+from app import alerts, audit, db
 from app.ai import escalation as E
 from app.ai import guardrails as G
 from app.ai import memory, schemas
@@ -51,6 +51,7 @@ class Answer:
     silent: bool = False                             # nothing to send (2nd message while processing)
     intent: str = ""
     disclaimer_report: str | None = None
+    population_note: str = ""                        # "<report_id>:child|pregnancy" once shown
 
 
 # ------------------------------------------------------------ fixed texts ---
@@ -234,10 +235,19 @@ def other_script(text: str) -> str:
     return ""
 
 
-def _finalize(phone: str, ans: Answer, *, report_id: str | None = None) -> Answer:
-    """Add verified contacts (by code) and, for AI replies, the one-per-report disclaimer; split."""
+def _finalize(phone: str, ans: Answer, *, report_id: str | None = None, report: dict | None = None,
+              question: str = "") -> Answer:
+    """Add verified contacts (by code), the child / pregnancy range note (once per report) and, for AI
+    replies, the one-per-report disclaimer; split."""
     parts = P.split_messages(ans.reply) if ans.reply else []
     tail = []
+    if report is not None and ans.language in ("en", "hi", "hinglish"):
+        from app.safety import population
+        kind, note = population.note(report, question, ans.language)
+        if kind and not population.already_shown(phone, report["report_id"], kind):
+            tail.append(note)
+            ans.population_note = f"{report['report_id']}:{kind}"
+            ans.events.append(f"population_note:{kind}")
     contact = E.contact_block(ans.escalation, ans.language, phone, report_id)
     if contact:  # added by code after the AI checks: verified details only, never written by the AI
         tail.append(contact)
@@ -312,6 +322,7 @@ async def _before_report(phone: str, text: str, iid: str, lang: str, reports: li
         return _finalize(phone, Answer(msg_help(), language="en", events=["cmd:help"]))
     if G.is_emergency(text):
         await alerts.alert("emergency", phone, reason="emergency words in a message")
+        audit.log("emergency_detected", phone=phone, details={"source": "pattern"})
         return _finalize(phone, Answer(msg_emergency(lang), language=lang, events=["emergency"], intent="emergency"))
     if iid == "talk_lab" or G.wants_human(text):
         already = handoff_open(phone)
@@ -383,4 +394,12 @@ def _to_answer(phone: str, ctx: TurnContext, r) -> Answer:  # noqa: ANN001
         out = R.fallback(ctx.lang)
         ans.reply, ans.buttons = out.text, out.buttons
         ans.events.append("empty_reply_fallback")
-    return _finalize(phone, ans, report_id=ctx.report["report_id"] if r.from_llm else None)
+    if ctx.extra.get("critical_discussed"):
+        ans.events.append("critical_discussed")
+    report_talk = r.from_llm or bool(r.used_tests) or r.intent in POPULATION_INTENTS
+    return _finalize(phone, ans, report_id=ctx.report["report_id"] if r.from_llm else None,
+                     report=ctx.report if report_talk else None, question=ctx.text)
+
+
+POPULATION_INTENTS = {"report_overview", "out_of_range_list", "is_normal", "get_value", "reference_range",
+                      "severity", "group_summary", "test_info", "explain_test", "category", "open_question"}

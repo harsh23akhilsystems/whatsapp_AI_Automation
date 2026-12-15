@@ -43,6 +43,9 @@ async def lifespan(app: FastAPI):
         log.warning("REPORT_READY_TEMPLATE=%s has no PDF header: the PDF waits until the patient writes. Submit "
                     "templates/report_ready_v1.json (docs/template_submission.md), then set "
                     "REPORT_READY_TEMPLATE=report_ready_v1 and TEMPLATE_LANGUAGE=en.", settings.report_ready_template)
+    from app.safety.signoff import problems as signoff_problems
+    for p in signoff_problems():
+        log.warning("CLINICAL SIGN-OFF MISSING: %s (docs/critical_values_for_pathologist.md)", p)
     if not settings.report_fallback_template:
         log.warning("REPORT_FALLBACK_TEMPLATE is not set: if the report template is paused or rejected, staff are "
                     "alerted but no fallback message is sent.")

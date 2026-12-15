@@ -78,6 +78,8 @@ def critical_rules() -> list[dict]:
         rules = yaml.safe_load(path.read_text(encoding="utf-8")) or []
     except FileNotFoundError:
         return []
+    if isinstance(rules, dict):  # {reviewed_by, reviewed_on, rules: [...]}
+        rules = rules.get("rules") or []
     return [r for r in rules if isinstance(r, dict) and r.get("match")]
 
 
