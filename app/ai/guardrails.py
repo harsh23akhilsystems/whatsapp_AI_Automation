@@ -233,3 +233,25 @@ def truncate(text: str, limit: int) -> str:
         return cut[:idx + 1].rstrip()
     sp = cut.rfind(" ")
     return (cut[:sp] if sp > 0 else cut).rstrip() + "…"
+
+
+# ------------------------------------------------------ contact claims ---
+# The AI must never say it lacks the doctor's details or send the patient to look for them: the backend
+# attaches the verified record. Sentences like these are removed and the doctor's details appended.
+NO_CONTACT_RE = re.compile(
+    r"[^.!?।\n]*(?:"
+    r"(?:do(?:n'?t| not)|cannot|can'?t|unable to)\s+(?:have|access|see|share|give|provide)\b[^.!?।\n]*"
+    r"(?:doctor|dr\.?|hospital|clinic)[^.!?।\n]*(?:contact|number|mobile|phone|details|address)|"
+    r"(?:doctor|dr\.?)[^.!?।\n]*(?:number|contact)[^.!?।\n]*(?:prescription|appointment slip|slip|visiting card)|"
+    r"doctor (?:ka|ki) (?:number|contact|details?)[^.!?।\n]*(?:nahi|nahin)|"
+    r"डॉक्टर[^.!?।\n]*(?:नंबर|संपर्क|जानकारी)[^.!?।\n]*नहीं|"
+    r"(?:the |our )?lab(?:oratory)? team (?:can|will) help you with (?:that|this)"
+    r")[^.!?।\n]*[.!?।]?", re.I)
+
+
+def strip_no_contact_claims(text: str) -> tuple[str, bool]:
+    """Remove "I don't have the doctor's number" style sentences. Returns (text, removed?)."""
+    out, n = NO_CONTACT_RE.subn("", text or "")
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+    return out, n > 0

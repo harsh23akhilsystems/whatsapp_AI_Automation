@@ -97,6 +97,11 @@ async def generate(ctx: TurnContext, question: str, *, focus: list[dict], task: 
             continue
         d = E.decide(question, ma, ctx.report)
         events += ([d.note] if d.note else []) + [f"source:{ma.answer_source}"]
+        ma.reply, claimed = G.strip_no_contact_claims(ma.reply)
+        if claimed:  # "I don't have the doctor's number": never; the verified record is attached instead
+            d = E.Decision("doctor", "clinical_judgement", "code:ai_claimed_no_contact")
+            ma.reply = ma.reply or {"hi": "ज़रूर।", "hinglish": "Bilkul."}.get(ctx.lang, "Sure.")
+            events.append("no_contact_claim_removed")
         return Reply(P.clean(ma.reply, "other" if ctx.script_name else ctx.lang), used_tests=ma.used_tests,
                      events=events, intent=intent, from_llm=True, escalation=d.kind, escalation_reason=d.reason,
                      handoff=ma.handoff, source=ma.answer_source)

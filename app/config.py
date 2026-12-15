@@ -94,6 +94,7 @@ class Settings:
     doctor_phone: str = ""
     hospital_name: str = ""
     hospital_phone: str = ""
+    hospital_address: str = ""          # default doctor's hospital address (only with DOCTOR_* set)
     lab_phone: str = ""                 # lab / support contact for report-reading problems
     emergency_number: str = ""          # shown in emergencies only when configured (e.g. 112)
     lab_api_key: str = "change-me"
@@ -179,6 +180,7 @@ def load_settings() -> Settings:
         doctor_phone=_env("DOCTOR_PHONE", ""),
         hospital_name=_env("HOSPITAL_NAME", ""),
         hospital_phone=_env("HOSPITAL_PHONE", ""),
+        hospital_address=_env("HOSPITAL_ADDRESS", ""),
         lab_phone=_env("LAB_PHONE", ""),
         emergency_number=_env("EMERGENCY_NUMBER", ""),
         lab_api_key=_env("LAB_API_KEY", "change-me"),

@@ -90,6 +90,7 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
     patient_name = (data.get("patient_name") or None)
     report_date = (data.get("report_date") or None)
     doctor = {k: str(data.get(k) or "").strip()[:120] for k in ("doctor_name", "doctor_phone", "hospital_name")}
+    doctor["hospital_address"] = str(data.get("hospital_address") or "").strip()[:300]
     if doctor["doctor_phone"]:
         dp = normalize_phone(doctor["doctor_phone"])
         dp = "91" + dp if len(dp) == 10 else dp

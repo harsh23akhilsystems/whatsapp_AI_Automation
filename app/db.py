@@ -3,7 +3,8 @@
 patients       {_id: phone, name, last_inbound_at, created_at}
 reports        {_id: int, report_id (unique), phone, patient_name, report_date, test_names, raw_text,
                 structured: {tests, summary}, parse_status, pdf (binary, the report PDF), pdf_size,
-                doctor_name, doctor_phone, hospital_name (optional; else DOCTOR_* / HOSPITAL_NAME from .env),
+                doctor_name, doctor_phone, hospital_name, hospital_address (optional: the patient's assigned
+                doctor, see app/contacts/doctor_contact.py; else DOCTOR_* / HOSPITAL_* from .env),
                 created_at}
 messages       {_id: int, phone, direction: in|out, msg_type, text, wa_message_id, meta, created_at}
 outbox         {_id: int, phone, kind: template|document|text, mode, status, payload, text,

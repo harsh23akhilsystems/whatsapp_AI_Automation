@@ -25,6 +25,7 @@ class OpenQuestion(IntentHandler):
         grounded = A.grounded_fallback(q.raw or ctx.text, ctx.tests, ctx.lang)
         if grounded:
             return Reply(grounded, [R.btn(ctx.lang, "summary"), R.btn(ctx.lang, "talk_lab")], intent=self.name,
-                         events=events + ["fallback_grounded"])
+                         events=events + ["fallback_grounded"], escalation="doctor", escalation_reason="ai_unavailable")
         out = R.fallback(ctx.lang)
-        return Reply(out.text, out.buttons, intent=self.name, events=events)
+        return Reply(out.text, out.buttons, intent=self.name, events=events, escalation="doctor",
+                     escalation_reason="ai_unavailable")

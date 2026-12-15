@@ -89,6 +89,7 @@ h2{font-size:17px;margin:0;font-weight:700}.hint{color:var(--muted);font-size:13
    <input id="docname" class="inp" type="text" placeholder="Doctor name, e.g. Dr. Anil Mehta">
    <div class="phone"><div class="cc">+91</div><input id="docphone" class="inp" type="tel" placeholder="Doctor mobile"></div>
    <input id="hospital" class="inp" type="text" placeholder="Hospital name, e.g. City Care Hospital">
+   <input id="hospaddr" class="inp" type="text" placeholder="Hospital / clinic address">
   </details>
   <div class="lbl">Report PDF</div>
   <div id="drop" class="drop empty" tabindex="0" role="button">
@@ -202,6 +203,7 @@ $('f').onsubmit=async e=>{
  if($('docname').value.trim())fd.append('doctor_name',$('docname').value.trim());
  if(dph)fd.append('doctor_phone',dph);
  if($('hospital').value.trim())fd.append('hospital_name',$('hospital').value.trim());
+ if($('hospaddr').value.trim())fd.append('hospital_address',$('hospaddr').value.trim());
  $('send').disabled=true;$('sendlbl').textContent='Reading report and sending…';
  result('note',[['clock','Reading the PDF with AI and sending… (a few seconds)']]);
  try{

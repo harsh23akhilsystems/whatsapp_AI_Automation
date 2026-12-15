@@ -239,7 +239,7 @@ def _finalize(phone: str, ans: Answer, *, report_id: str | None = None) -> Answe
     """Add verified contacts (by code) and, for AI replies, the one-per-report disclaimer; split."""
     parts = P.split_messages(ans.reply) if ans.reply else []
     tail = []
-    contact = E.contact_block(ans.escalation, ans.language, phone)
+    contact = E.contact_block(ans.escalation, ans.language, phone, report_id)
     if contact:  # added by code after the AI checks: verified details only, never written by the AI
         tail.append(contact)
         ans.events.append(f"escalation:{ans.escalation}:{ans.escalation_reason}")
@@ -319,6 +319,12 @@ async def _before_report(phone: str, text: str, iid: str, lang: str, reports: li
         await alerts.alert("human", phone, reason="patient asked for the lab team")
         return _finalize(phone, Answer(msg_handoff(lang, already), handoff=True, language=lang,
                                        events=["handoff_request"], intent="talk_to_human"))
+    if _asks_for_doctor(text, iid):  # verified details from the database, whatever the report's state
+        from app.contacts.doctor_contact import direct_answer, get_patient_doctor_contact
+        rid = reports[0]["report_id"] if reports else None
+        c = await asyncio.to_thread(get_patient_doctor_contact, phone, rid)
+        return _finalize(phone, Answer(direct_answer(c, lang), language=lang, intent="doctor_contact",
+                                       events=[f"doctor_contact:{c.source}"]))
     if not reports:
         return _finalize(phone, Answer(msg_no_report(lang), language=lang, events=["no_report"]))
     from app import flow  # late import (flow -> conversation -> answer)
@@ -334,6 +340,11 @@ async def _before_report(phone: str, text: str, iid: str, lang: str, reports: li
     if cmd in ("old reports", "old report", "previous reports", "my reports"):
         return _finalize(phone, Answer(_old_reports_list(lang, reports), language=lang, events=["cmd:old_reports"]))
     return None
+
+
+def _asks_for_doctor(text: str, iid: str) -> bool:
+    from app.understanding.understanding_service import quick_intent
+    return iid == "doctor_contact" or quick_intent(text, iid) == "doctor_contact"
 
 
 async def _context(phone: str, text: str, iid: str, lang: str, inbound_id: int | None, reports: list[dict],

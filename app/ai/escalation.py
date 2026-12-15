@@ -17,9 +17,9 @@ from typing import Literal
 
 from pydantic import BaseModel, field_validator
 
-from app import db
 from app.ai import guardrails as G
 from app.config import settings
+from app.contacts.doctor_contact import escalation_block, format_phone, get_patient_doctor_contact
 
 LAB_REASONS = ("missing_value", "unreadable_pages", "uncertain_value", "report_unreadable")
 DOCTOR_REASONS = ("diagnosis", "medication", "symptoms", "clinical_judgement")
@@ -83,6 +83,8 @@ def decide(question: str, ans: ModelAnswer, report: dict) -> Decision:
         reason, note = "none", "code:no_uncertain_value_used"
     if reason == "none" and _uncertain_used(report, ans.used_tests):
         reason, note = "uncertain_value", "code:uncertain_value_used"
+    if reason == "none" and not ans.can_answer and ans.answer_source != "none":
+        reason, note = "clinical_judgement", "code:ai_could_not_answer"
     if reason in DOCTOR_REASONS:
         return Decision("doctor", reason, note)
     if reason in LAB_REASONS:
@@ -92,23 +94,10 @@ def decide(question: str, ans: ModelAnswer, report: dict) -> Decision:
 
 # ------------------------------------------------------------------ contacts ---
 
-def format_phone(p: str) -> str:
-    d = "".join(ch for ch in (p or "") if ch.isdigit())
-    if len(d) == 10:
-        d = "91" + d
-    return f"+91 {d[2:7]} {d[7:]}" if len(d) == 12 and d.startswith("91") else (f"+{d}" if d else "")
-
-
-def doctor_contact(phone: str) -> dict:
-    """Doctor for this patient: from their latest report if given at upload, else the .env defaults."""
-    r = db.col("reports").find_one({"phone": phone}, {"doctor_name": 1, "doctor_phone": 1, "hospital_name": 1},
-                                   sort=[("report_date", -1), ("created_at", -1)]) or {}
-    name = (r.get("doctor_name") or settings.doctor_name or "").strip()
-    if name and not name.lower().startswith(("dr", "डॉ")):
-        name = "Dr. " + name
-    return {"name": name,
-            "hospital": (r.get("hospital_name") or settings.hospital_name or "").strip(),
-            "phone": format_phone(r.get("doctor_phone") or settings.doctor_phone or settings.hospital_phone)}
+def doctor_contact(phone: str, report_id: str | None = None) -> dict:
+    """Kept for callers of the old API: the verified record from app.contacts.doctor_contact."""
+    c = get_patient_doctor_contact(phone, report_id)
+    return {"name": c.name, "hospital": c.hospital, "address": c.address, "phone": c.mobile}
 
 
 def lab_contact() -> dict:
@@ -119,31 +108,21 @@ def _t(lang: str, en: str, hi: str, hinglish: str) -> str:
     return {"hi": hi, "hinglish": hinglish}.get(lang, en)
 
 
-def contact_block(kind: str, lang: str, phone: str) -> str:
+def contact_block(kind: str, lang: str, phone: str, report_id: str | None = None) -> str:
     """Fixed, translated text with verified contact details only ("" for kind none)."""
-    if kind == "lab":
+    if kind == "lab":  # missing / unreadable results: the lab (if configured) AND the patient's doctor
         c = lab_contact()
+        doc = escalation_block(get_patient_doctor_contact(phone, report_id), lang)
         if not c["phone"]:
-            return ""  # nothing verified to show: the reply itself already guides the patient
-        return "\n".join([
+            return doc
+        return "\n\n".join(x for x in ["\n".join([
             _t(lang, "To check your report, please contact our laboratory team:",
                "रिपोर्ट की जाँच के लिए कृपया हमारी लैब टीम से संपर्क करें:",
                "Report verify karne ke liye hamari laboratory team se contact karein:"),
             _t(lang, "🏥 Lab: ", "🏥 लैब: ", "🏥 Lab: ") + c["name"],
-            _t(lang, "📞 Contact: ", "📞 संपर्क नंबर: ", "📞 Contact: ") + c["phone"]])
+            _t(lang, "📞 Contact: ", "📞 संपर्क नंबर: ", "📞 Contact: ") + c["phone"]]), doc] if x)
     if kind == "doctor":
-        c = doctor_contact(phone)
-        if not c["phone"]:
-            return ""  # a name without a number is no use; never invent one
-        lines = [_t(lang, "Please contact your doctor:", "कृपया अपने डॉक्टर से संपर्क करें:",
-                    "Please apne doctor se contact karein:")]
-        if c["name"]:
-            lines.append(_t(lang, "👨‍⚕️ Doctor: ", "👨‍⚕️ डॉक्टर: ", "👨‍⚕️ Doctor: ") + c["name"])
-        if c["hospital"]:
-            lines.append(_t(lang, "🏥 Hospital: ", "🏥 अस्पताल: ", "🏥 Hospital: ") + c["hospital"])
-        if c["phone"]:
-            lines.append(_t(lang, "📞 Contact: ", "📞 संपर्क नंबर: ", "📞 Contact: ") + c["phone"])
-        return "\n".join(lines)
+        return escalation_block(get_patient_doctor_contact(phone, report_id), lang)
     return ""
 
 

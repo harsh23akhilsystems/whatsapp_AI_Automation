@@ -203,6 +203,13 @@ prompts/  tests/unit  tests/load  tests/tools  tests/agents  scripts/
 and `priority`, implements `handle(ctx, question) -> Reply`, and is decorated with `@register`. Add a few
 labelled examples to `tests/unit/test_understanding.py`. Nothing else changes.
 
+**Doctor contact:** the patient's assigned doctor comes from the database, never from the AI
+(`app/contacts/doctor_contact.py`). Source order: the report being discussed → this patient's latest report
+that names a doctor → the configured default (`DOCTOR_*`, `HOSPITAL_*`) → none (said honestly). A record is never
+mixed from two sources. "Doctor ka number batao" and similar get the details directly; when the AI cannot or
+must not answer (medicine, diagnosis, can't answer, AI down, missing/unreadable results), the details are appended
+by code. Missing fields show as "not on record" and are logged once in `error_log` (source `doctor_contact`).
+
 **Speed knobs:** `DEBOUNCE_MS`, `MAX_DEBOUNCE_MS`, `WORKER_CONCURRENCY`, `ANSWER_MAX_TOKENS`,
 `ANSWER_TIMEOUT_S` (see `.env.example`). Every turn logs one JSON line `turn {...}` with a trace id,
 `queue_wait_ms`, `load_ms`, `answer_ms`, `total_ms` and `reply_ms` per message (phone masked).
