@@ -41,22 +41,6 @@ CATEGORIES: list[tuple[str, str]] = [
 ]
 
 # what patients type -> category or test-name pattern (English, Hinglish, Hindi)
-ALIASES: list[tuple[str, str]] = [
-    (r"\bsugar\b|शुगर|डायबिटीज|diabetes|madhumeh|मधुमेह|glucose|ग्लूकोज", "cat:Diabetes"),
-    (r"\bhba1c\b|a1c|3 ?month sugar|teen mahine", r"test:hba1c|glycated|glycosylated"),
-    (r"cholesterol|कोलेस्ट्रॉल|कोलेस्ट्रोल|lipid|charbi|चर्बी", "cat:Lipid"),
-    (r"\bthyroid\b|थायराइड|थायरॉइड|\btsh\b", "cat:Thyroid"),
-    (r"\bliver\b|लिवर|jigar|जिगर|\bsgpt\b|\bsgot\b", "cat:Liver"),
-    (r"\bkidney\b|किडनी|gurde|गुर्दे|creatinine|uric", "cat:Kidney"),
-    (r"\bb ?12\b|बी12|बी 12", r"test:b12|cobalamin"),
-    (r"vitamin ?d|vit ?d\b|विटामिन ?डी|25[- ]?(oh|hydroxy)", r"test:vitamin d|25[- ]?(oh|hydroxy)"),
-    (r"\bvitamin|विटामिन", "cat:Vitamins"),
-    (r"h(a)?emoglobin|हीमोग्लोबिन|\bhb\b|khoon ki kami|खून की कमी", r"test:h(a)?emoglobin|^hb$|^hgb$"),
-    (r"\bcbc\b|blood count|khoon|खून|\bblood test", "cat:Blood count"),
-    (r"platelet|प्लेटलेट", "test:platelet"),
-    (r"\biron\b|आयरन|ferritin", "cat:Iron"),
-    (r"calcium|कैल्शियम", "test:calcium"),
-]
 
 
 def parse_range(ref: str) -> tuple[float | None, float | None]:
@@ -196,27 +180,19 @@ def by_category(tests: list[dict]) -> dict[str, list[dict]]:
 
 
 def resolve_tests(text: str, tests: list[dict]) -> list[dict]:
-    """Tests the patient is asking about, via aliases, then direct name matches. [] if none."""
-    q = (text or "").lower()
-    hits: list[dict] = []
-    for rx, target in ALIASES:
-        if re.search(rx, q):
-            kind, pat = target.split(":", 1)
-            if kind == "cat":
-                hits += [t for t in tests if t["category"] == pat]
-            else:
-                hits += [t for t in tests if re.search(pat, t.get("test", "").lower())]
-            if hits:
-                break
-    if not hits:
-        words = {w for w in re.findall(r"[a-z0-9]{3,}", q)} - {"what", "this", "kya", "hai", "mera", "meri",
-                                                                 "test", "the", "and", "level", "value", "btao",
-                                                                 "batao", "report", "about", "tell", "explain"}
-        hits = [t for t in tests if any(w in t.get("test", "").lower() for w in words)]
-    seen, uniq = set(), []
-    for t in hits:
-        k = (t.get("test"), t.get("value"))
-        if k not in seen:
-            seen.add(k)
-            uniq.append(t)
-    return uniq
+    """Tests the patient is asking about (same layers as understanding: alias -> fuzzy -> meaning). [] if none."""
+    from app.knowledge.kb_repository import get_kb
+    from app.reports.report_repository import _link
+    from app.understanding import alias_resolver, fuzzy_resolver, semantic_resolver
+    from app.understanding.test_index import build_index
+    linked = _link([dict(t) for t in tests]) if tests and "group" not in tests[0] else tests
+    idx = build_index(linked, get_kb())
+    found, used = alias_resolver.resolve(text, idx)
+    found += fuzzy_resolver.resolve(text, idx, used)[0]
+    found = found or semantic_resolver.resolve(text, idx, get_kb())
+    names: list[str] = []
+    for m in found:
+        kind, _, val = m.target.partition(":")
+        names += idx.group_tests.get(val, []) if kind == "group" else [val]
+    by_name = {t["test"]: t for t in tests}
+    return [by_name[n] for n in dict.fromkeys(names) if n in by_name]

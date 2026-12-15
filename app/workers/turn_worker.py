@@ -59,8 +59,8 @@ def _store_inbound(phone: str, batch: list[Inbound]) -> list[tuple[str, str, str
 
 
 async def _answer_group(phone: str, g: Group, flushed: bool) -> str:
-    from app.ai.router import route
     from app.conversation import respond
+    from app.understanding.understanding_service import quick_intent
     client = get_client()
     if g.media_only:
         await client.send_text(phone, MEDIA_REPLY)
@@ -69,7 +69,7 @@ async def _answer_group(phone: str, g: Group, flushed: bool) -> str:
     if bot_paused(phone) and not G.is_emergency(g.text):
         log.info("staff are handling %s: message stored only", mask_phone(phone))
         return "staff"
-    if flushed and route(g.text, g.interactive_id).intent in ("greeting", "thanks", "get_report"):
+    if flushed and quick_intent(g.text, g.interactive_id) in ("greeting_thanks", "get_report"):
         return "summary_was_answer"
     await respond(phone, g.text, interactive_id=g.interactive_id, inbound_id=g.inbound_id)
     return "answered"

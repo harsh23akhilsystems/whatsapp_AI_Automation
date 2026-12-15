@@ -4,11 +4,9 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from pymongo.errors import DuplicateKeyError
 
 from app.ai import memory
-from app.ai import guardrails as G
-from app.ai.answer import MEDIA_REPLY, answer_message, bot_paused
+from app.ai.answer import answer_message
 from app.config import settings
 from app import db
 from app.db import utcnow

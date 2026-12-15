@@ -2,11 +2,11 @@
 
   emergency / talk-to-lab (code, never depends on the LLM)
   -> THIS phone's reports -> report still processing? (wait note once; the question is answered when ready)
-  -> needs review? (polite note) -> intent router:
-       summary / out-of-range / list / category / lab services -> built in code from the structured
-                                                                   report (free, instant, exact numbers)
-       explain a named test -> value cards by code + short explanation by the LLM
-       anything else        -> LLM over the structured values only (never raw PDF text)
+  -> needs review? (polite note)
+  -> understanding (app/understanding: questions + tests, multilingual, typo-tolerant)
+  -> one handler per intent (app/handlers): lookups, ranges, trends, diet, doctor... built by code from the
+     structured report + reviewed knowledge base; explanations by the LLM over the structured values only
+  -> composer merges the answers of one turn
   -> guardrails (medicine, invented numbers, language; regenerate once) -> post-processing
      (no page/internal words, WhatsApp format, split <= 700 chars) -> verified contacts by code.
 """
@@ -26,7 +26,6 @@ from app.ai import guardrails as G
 from app.ai import memory
 from app.ai import postprocess as P
 from app.ai import replies as R
-from app.ai import router as RT
 from app.ai import schemas
 from app.composer.formatter import merge
 from app.domain.models import TurnContext
@@ -34,7 +33,6 @@ from app.reports import catalog as C
 from app.ai.llm import LLMError, get_llm
 from app.config import BASE_DIR, settings
 from app import db
-from app.utils import mask_phone
 
 log = logging.getLogger("labbot.answer")
 

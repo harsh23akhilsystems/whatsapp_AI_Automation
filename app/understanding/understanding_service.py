@@ -223,3 +223,13 @@ def get_service() -> UnderstandingService:
         specs = [IntentSpec(h.name, h.cues, h.priority, h.whole_message) for h in handlers().values() if h.cues]
         _service = UnderstandingService(specs)
     return _service
+
+
+def quick_intent(text: str, interactive_id: str = "") -> str:
+    """Intent from the message alone, without a report (e.g. while the report is still being read)."""
+    if interactive_id:
+        return TAPS.get(interactive_id, TAP_PREFIX.get(interactive_id.partition(":")[0], "open_question"))
+    if not normalize(text):
+        return "greeting_thanks" if text.strip() else "open_question"
+    hits = detect(text, get_service().specs)
+    return hits[0].name if hits else "open_question"

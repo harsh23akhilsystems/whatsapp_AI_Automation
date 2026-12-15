@@ -158,8 +158,8 @@ async def flush_for(phone: str) -> bool:
 def remember_waiting_question(phone: str, report_id: str, text: str, interactive_id: str = "") -> bool:
     """Store the latest question asked while the report is processing. True if this is the first one
     (so the "one moment" reply is sent only once)."""
-    from app.ai.router import route
-    small_talk = route(text, interactive_id).intent in ("greeting", "thanks")
+    from app.understanding.understanding_service import quick_intent
+    small_talk = quick_intent(text, interactive_id) == "greeting_thanks"
     q = {"report_id": report_id}
     if small_talk:  # "hello??" must not replace a real question asked earlier
         q["waiting_question"] = None
@@ -175,8 +175,8 @@ async def _answer_waiting_question(phone: str, rep: dict) -> None:
     q = (doc or {}).get("waiting_question")
     if not q or not q.get("text"):
         return
-    from app.ai.router import route
-    if route(q["text"], q.get("iid", "")).intent in ("greeting", "thanks"):
+    from app.understanding.understanding_service import quick_intent
+    if quick_intent(q["text"], q.get("iid", "")) == "greeting_thanks":
         return  # the summary just sent is the answer
     from app.conversation import _phone_lock, respond  # late import: conversation imports this module
     log.info("answering the question %s asked while the report was processing", mask_phone(phone))
