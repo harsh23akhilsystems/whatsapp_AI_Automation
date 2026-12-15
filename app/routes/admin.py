@@ -141,6 +141,7 @@ async def staff_reply(phone: str, body: StaffReply, x_api_key: str | None = Head
     res = await get_client().send_text(phone, body.text.strip()[:4000])
     memory.save_message(phone, "out", body.text.strip()[:4000], meta={"kind": "staff", "outbox_id": res.outbox_id})
     pause_bot(phone)
+    audit.log("staff_replied", phone=phone, actor="staff", details={"outbox_id": res.outbox_id})
     return {"status": res.status, "bot_paused": True}
 
 
@@ -150,6 +151,7 @@ def staff_release(phone: str, x_api_key: str | None = Header(default=None)):
     _auth(x_api_key)
     from app.ai.answer import resume_bot
     resume_bot(phone)
+    audit.log("returned_to_bot", phone=phone, actor="staff")
     return {"bot_paused": False}
 
 
@@ -184,46 +186,8 @@ async def reprocess(report_id: str, x_api_key: str | None = Header(default=None)
     return {"report_id": report_id, "extraction_status": "pending"}
 
 
-ADMIN_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>Lab Bot Admin</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-body{font-family:system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2327}
-header{background:#075e54;color:#fff;padding:12px 20px}main{padding:16px 20px;max-width:1100px}
-section{background:#fff;border-radius:8px;padding:12px 16px;margin-bottom:14px;box-shadow:0 1px 2px #0001}
-pre{white-space:pre-wrap;font-size:12px;background:#f7f7f7;padding:8px;border-radius:6px;max-height:420px;overflow:auto}
-input,button{padding:6px 10px;font-size:14px}button{cursor:pointer}
-.msg{margin:4px 0;padding:6px 10px;border-radius:8px;max-width:75%;white-space:pre-wrap;font-size:14px}
-.in{background:#fff;border:1px solid #ddd}.out{background:#dcf8c6;margin-left:auto}
-.badge{display:inline-block;padding:2px 8px;border-radius:10px;background:#e7f0ff;margin-right:6px}
-</style></head><body><header><b>Lab Report Bot – Admin</b></header><main>
-<section>Admin API key: <input id="key" type="password" placeholder="ADMIN_API_KEY">
-<button onclick="saveKey()">Use key</button></section>
-<section><h3>Status</h3><div id="badges"></div><pre id="status">enter key…</pre></section>
-<section><h3>Handoffs (asked for a human)</h3><pre id="handoffs"></pre></section>
-<section><h3>Conversation</h3><input id="phone" placeholder="919900000001">
-<button onclick="loadConv()">Load</button><div id="conv"></div></section>
-</main><script>
-const k=()=>localStorage.getItem('adminKey')||'';
-document.getElementById('key').value=k();
-function saveKey(){localStorage.setItem('adminKey',document.getElementById('key').value);refresh();}
-async function api(p){const r=await fetch(p,{headers:{'X-API-Key':k()}});if(!r.ok)throw new Error(r.status);return r.json();}
-async function refresh(){
- try{const s=await api('/admin/status');
-  document.getElementById('badges').innerHTML=`<span class=badge>mode: ${s.mode}</span>
-  <span class=badge>live budget: ${s.live_budget.used}/${s.live_budget.limit} used, ${s.live_budget.remaining} left</span>`;
-  document.getElementById('status').textContent=JSON.stringify(s,null,2);
-  document.getElementById('handoffs').textContent=JSON.stringify(await api('/admin/handoffs'),null,2);
- }catch(e){document.getElementById('status').textContent='Error '+e.message+' (check key)';}
-}
-async function loadConv(){const p=document.getElementById('phone').value.trim();
- const c=await api('/admin/conversations/'+p);const d=document.getElementById('conv');d.innerHTML='';
- const h=document.createElement('pre');h.textContent='Reports: '+JSON.stringify(c.reports);d.appendChild(h);
- for(const m of c.messages){const e=document.createElement('div');e.className='msg '+m.direction;
-  e.textContent=m.text+(m.meta&&m.meta.handoff?'  [handoff]':'');d.appendChild(e);}}
-if(k())refresh();
-</script></body></html>"""
-
-
 @router.get("", response_class=HTMLResponse)
 def admin_page():
-    return ADMIN_HTML
+    """The staff dashboard (app/routes/staff.html)."""
+    from app.routes.staff import staff_page
+    return staff_page()

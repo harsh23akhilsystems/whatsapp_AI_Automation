@@ -34,3 +34,17 @@ async def on_critical(phone: str, report_id: str, tests: list[dict], source: str
 
 def overdue_callbacks() -> list[dict]:
     return list(db.col("handoffs").find({"type": "callback", "resolved": False, "due_at": {"$lt": db.utcnow()}}))
+
+
+async def escalate_overdue() -> int:
+    """A call-back past its due time raises a second, louder alert (once)."""
+    n = 0
+    for cb in overdue_callbacks():
+        if cb.get("escalated"):
+            continue
+        db.col("handoffs").update_one({"_id": cb["_id"]}, {"$set": {"escalated": True}})
+        await alerts.alert("callback_overdue", cb["phone"], report_id=cb.get("report_id"),
+                           reason="critical-value call-back is overdue")
+        audit.log("callback_overdue", phone=cb["phone"], report_id=cb.get("report_id"))
+        n += 1
+    return n

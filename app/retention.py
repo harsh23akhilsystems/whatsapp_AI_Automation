@@ -40,6 +40,8 @@ async def undelivered_loop(every_s: int = 120) -> None:
         await asyncio.sleep(every_s)
         try:
             await check_unanswered()
+            from app.safety.critical import escalate_overdue
+            await escalate_overdue()
             await check_undelivered()
         except Exception:  # pragma: no cover
             log.exception("undelivered check failed")

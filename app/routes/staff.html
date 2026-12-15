@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Staff · Lab Report Assistant</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+:root{--ink:#1c2321;--muted:#5d6b68;--line:#e3e8e6;--bg:#f5f7f6;--card:#fff;--brand:#0b6e5f;--brand-soft:#e3f2ef;
+ --red:#b42318;--red-soft:#fdecea;--amber:#8a5a00;--amber-soft:#fff4dc;--blue-soft:#eaf1fb}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+header h1{font-size:16px;margin:0;font-weight:650}header .sp{flex:1}
+nav{display:flex;gap:4px}nav button{border:0;background:none;padding:8px 12px;border-radius:8px;font:inherit;color:var(--muted);cursor:pointer}
+nav button.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.count{display:inline-block;min-width:18px;padding:0 6px;margin-left:4px;border-radius:9px;background:var(--red);color:#fff;font-size:12px;text-align:center}
+.count:empty{display:none}
+input,textarea,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button.b{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+button.p{background:var(--brand);border-color:var(--brand);color:#fff}button.d{color:var(--red)}
+main{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:16px;padding:16px 20px;max-width:1400px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
+.list{max-height:calc(100vh - 150px);overflow:auto}
+.row{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}.row:hover{background:#fafcfb}.row.sel{background:var(--brand-soft)}
+.row .top{display:flex;gap:8px;align-items:baseline}.row .who{font-weight:600}.row .when{margin-left:auto;color:var(--muted);font-size:12px}
+.row .last{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;background:var(--blue-soft);margin:3px 4px 0 0}
+.tag.red{background:var(--red-soft);color:var(--red)}.tag.amber{background:var(--amber-soft);color:var(--amber)}.tag.green{background:var(--brand-soft);color:var(--brand)}
+.chat{display:flex;flex-direction:column;height:calc(100vh - 110px)}
+.chat .head{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.chat .msgs{flex:1;overflow:auto;padding:14px;background:#eef2f0}
+.m{max-width:72%;margin:6px 0;padding:8px 11px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px 0 #0000000d}
+.m.in{background:#fff}.m.out{background:#d9f3e6;margin-left:auto}.m.staff{background:#fff1c9;margin-left:auto}
+.m .meta{font-size:11px;color:var(--muted);margin-top:3px}
+.chat .compose{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}.chat textarea{flex:1;min-height:40px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfb;position:sticky;top:0}
+.full{grid-column:1/-1}.empty{padding:24px;color:var(--muted);text-align:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:14px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.kpi .v{font-size:22px;font-weight:650}.kpi .l{color:var(--muted);font-size:12px}
+.reply{white-space:pre-wrap;background:#f6faf8;border-radius:8px;padding:8px;margin:4px 0}
+#login{max-width:420px;margin:12vh auto;padding:24px}
+</style></head><body>
+<div id="login" class="card" hidden><h2 style="border:0;padding:0 0 12px">Staff sign-in</h2>
+ <p style="color:var(--muted);margin-top:0">Enter the admin key. It stays in this browser only.</p>
+ <div style="display:flex;gap:8px"><input id="key" type="password" placeholder="ADMIN_API_KEY" style="flex:1">
+ <button class="b p" onclick="signIn()">Sign in</button></div></div>
+<div id="app" hidden>
+<header><h1>Lab Report Assistant · Staff</h1>
+ <nav id="tabs">
+  <button data-t="inbox" class="on">Inbox<span class="count" id="c-inbox"></span></button>
+  <button data-t="alerts">Alerts &amp; call-backs<span class="count" id="c-alerts"></span></button>
+  <button data-t="deliveries">Deliveries</button>
+  <button data-t="review">Review<span class="count" id="c-review"></span></button>
+  <button data-t="quality">Quality</button></nav>
+ <div class="sp"></div><span id="clock" style="color:var(--muted);font-size:12px"></span>
+ <button class="b" onclick="enableNotif()" id="notifbtn">Enable alerts</button>
+ <button class="b" onclick="signOut()">Sign out</button></header>
+<main id="view"></main></div>
+<script>
+const K=()=>localStorage.getItem('adminKey')||'';
+let tab='inbox',selected=null,lastAlertId=Number(localStorage.getItem('lastAlertId')||0);
+const LABEL={emergency:'Emergency',critical_value:'Critical value',callback:'Call back',human:'Wants the lab',unanswered:'No reply',
+ send_failed:'WhatsApp failed',template_failed:'Template failed',undelivered:'Not delivered',no_consent:'No consent',
+ needs_review:'Report needs review',callback_overdue:'Call-back overdue',review:'Review'};
+const URGENT=new Set(['emergency','critical_value','callback','unanswered','send_failed','template_failed','callback_overdue']);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function ago(iso){if(!iso)return'';const s=(Date.now()-new Date(iso+(iso.endsWith('Z')?'':'Z')))/1000;
+ return s<60?'now':s<3600?Math.floor(s/60)+'m':s<86400?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d'}
+function when(iso){return iso?new Date(iso+(iso.endsWith('Z')?'':'Z')).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):''}
+async function api(p,opt={}){const r=await fetch(p,{...opt,headers:{'X-API-Key':K(),'Content-Type':'application/json'}});
+ if(r.status===401){signOut();throw new Error('auth')}if(!r.ok)throw new Error(await r.text());return r.json()}
+function tag(t,cls){return el('span','tag '+(cls||''),t)}
+function signIn(){localStorage.setItem('adminKey',document.getElementById('key').value.trim());boot()}
+function signOut(){localStorage.removeItem('adminKey');document.getElementById('app').hidden=true;document.getElementById('login').hidden=false}
+document.getElementById('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;
+ [...document.querySelectorAll('#tabs button')].forEach(x=>x.classList.toggle('on',x===b));render()};
+
+async function render(){const v=document.getElementById('view');
+ try{if(tab==='inbox')await renderInbox(v);else if(tab==='alerts')await renderAlerts(v);
+  else if(tab==='deliveries')await renderDeliveries(v);else if(tab==='review')await renderReview(v);else await renderQuality(v)}
+ catch(e){if(e.message!=='auth'){v.replaceChildren(el('div','card full empty','Could not load: '+e.message))}}}
+
+async function renderInbox(v){const rows=await api('/admin/inbox');const list=el('div','card');list.append(el('h2',null,'Conversations'));
+ const box=el('div','list');if(!rows.length)box.append(el('div','empty','No conversations yet.'));
+ for(const r of rows){const d=el('div','row'+(selected===r.phone?' sel':''));const top=el('div','top');
+  top.append(el('span','who',(r.name||'Patient')+' · '+r.masked),el('span','when',ago(r.last_at)));d.append(top);
+  d.append(el('div','last',(r.last_dir==='out'?'↪ ':'')+(r.last_text||'')));
+  const tags=el('div');if(r.overdue)tags.append(tag('Call-back overdue','red'));
+  for(const a of r.alerts)tags.append(tag(LABEL[a]||a,URGENT.has(a)?'red':'amber'));
+  if(r.waiting)tags.append(tag(r.waiting+' waiting','amber'));if(r.staff_mode)tags.append(tag('Staff replying','green'));
+  if(r.consent==='out')tags.append(tag('Opted out'));d.append(tags);d.onclick=()=>{selected=r.phone;render()};box.append(d)}
+ list.append(box);const chat=el('div','card chat');v.replaceChildren(list,chat);
+ if(selected)await renderChat(chat,rows.find(r=>r.phone===selected));else chat.append(el('div','empty','Pick a conversation.'))}
+
+async function renderChat(box,info){const c=await api('/admin/conversations/'+encodeURIComponent(selected)+'?limit=150');
+ const head=el('div','head');head.append(el('b',null,(info&&info.name||'Patient')+' · '+(info?info.masked:'')));
+ const sp=el('span');sp.style.flex='1';head.append(sp);
+ if(info&&info.staff_mode){const b=el('button','b','Return to bot');b.onclick=async()=>{await api('/admin/conversations/'+selected+'/release',{method:'POST'});render()};head.append(b)}
+ const msgs=el('div','msgs');for(const m of c.messages){const staff=(m.meta||{}).kind==='staff';
+  const d=el('div','m '+(m.direction==='in'?'in':staff?'staff':'out'),m.text);
+  d.append(el('div','meta',when(m.at)+(staff?' · staff':'')+((m.meta||{}).intent?' · '+m.meta.intent:'')));msgs.append(d)}
+ const comp=el('div','compose');const ta=el('textarea');ta.placeholder='Write to the patient (the bot pauses while staff reply)…';
+ const send=el('button','b p','Send & take over');send.onclick=async()=>{if(!ta.value.trim())return;send.disabled=true;
+  try{await api('/admin/conversations/'+selected+'/reply',{method:'POST',body:JSON.stringify({text:ta.value})});ta.value='';render()}finally{send.disabled=false}};
+ comp.append(ta,send);box.replaceChildren(head,msgs,comp);msgs.scrollTop=msgs.scrollHeight}
+
+async function renderAlerts(v){const rows=await api('/admin/alerts');const card=el('div','card full');card.append(el('h2',null,'Open alerts and call-backs'));
+ if(!rows.length){card.append(el('div','empty','Nothing open. 🎉'));v.replaceChildren(card);return}
+ const t=el('table');const hr=el('tr');for(const h of['Type','Patient','Report','Why','Raised','Due',''])hr.append(el('th',null,h));t.append(hr);
+ for(const a of rows){const tr=el('tr');const ty=el('td');ty.append(tag(LABEL[a.type]||a.type,URGENT.has(a.type)?'red':'amber'));
+  const due=el('td',null,a.due_at?when(a.due_at):'—');if(a.overdue){due.style.color='var(--red)';due.style.fontWeight=600}
+  const act=el('td');const b=el('button','b p','Done');b.onclick=async()=>{const note=prompt('What was done? (e.g. called 14:05, seeing doctor today)')||'';
+   await api('/admin/alerts/'+a.id+'/done',{method:'POST',body:JSON.stringify({note})});render()};
+  const o=el('button','b','Open chat');o.onclick=()=>{selected=a.phone;tab='inbox';document.querySelector('[data-t=inbox]').click()};act.append(b,' ',o);
+  tr.append(ty,el('td',null,a.masked),el('td',null,a.report_id||'—'),el('td',null,a.reason),el('td',null,ago(a.at)+' ago'),due,act);t.append(tr)}
+ const w=el('div','list');w.append(t);card.append(w);v.replaceChildren(card)}
+
+async function renderDeliveries(v){const rows=await api('/admin/deliveries');const card=el('div','card full');card.append(el('h2',null,'Report deliveries'));
+ const t=el('table');const hr=el('tr');for(const h of['Report','Patient','Report state','Sent as','WhatsApp status','Sent','Last update','Summary','Consent'])hr.append(el('th',null,h));t.append(hr);
+ const COL={read:'green',delivered:'green',sent:'',queued:'',dry_run:'',failed:'red','not sent':'amber'};
+ for(const r of rows){const tr=el('tr');const st=el('td');st.append(tag(r.status,COL[r.status]||''));if(r.error)st.append(el('div','last',r.error));
+  if(r.retries)st.append(tag('retried','amber'));
+  tr.append(el('td',null,r.report_id),el('td',null,r.masked),el('td',null,r.state||'—'),el('td',null,r.via||'—'),st,
+   el('td',null,when(r.sent_at)),el('td',null,when(r.updated_at)),el('td',null,r.summary_sent?'✓':'—'),el('td',null,r.consent));t.append(tr)}
+ if(!rows.length)card.append(el('div','empty','No reports yet.'));else{const w=el('div','list');w.append(t);card.append(w)}v.replaceChildren(card)}
+
+async function renderReview(v){const rows=await api('/admin/review');const card=el('div','card full');
+ card.append(el('h2',null,'Review queue: random 5% of AI replies + every critical / emergency / medicine / 👎 reply'));
+ if(!rows.length){card.append(el('div','empty','Nothing to review.'));v.replaceChildren(card);return}
+ const w=el('div','list');for(const r of rows){const d=el('div','row');d.style.cursor='default';const top=el('div','top');
+  top.append(el('span','who',r.masked),tag(r.reason,['emergency','critical','medicine_blocked','feedback_down'].includes(r.reason)?'red':''),el('span','when',ago(r.at)+' ago'));
+  d.append(top,el('div','last','Patient: '+(r.question||'—')),el('div','reply',r.reply||'(reply text not stored)'));
+  const acts=el('div');for(const [k,l,c] of [['ok','Correct ✓','p'],['wrong','Wrong',''],['unsafe','Unsafe','d']]){const b=el('button','b '+c,l);
+   b.onclick=async()=>{const note=k==='ok'?'':(prompt('What is wrong? (goes to the prompt / KB fix list)')||'');
+    await api('/admin/review/'+r.id,{method:'POST',body:JSON.stringify({verdict:k,note})});render()};acts.append(b,' ')}
+  d.append(acts);w.append(d)}card.append(w);v.replaceChildren(card)}
+
+async function renderQuality(v){const m=await api('/admin/metrics?days=7');const card=el('div','card full');card.append(el('h2',null,'Last 7 days'));
+ const k=el('div','kpis');const add=(l,val)=>{const d=el('div','kpi');d.append(el('div','v',String(val)),el('div','l',l));k.append(d)};
+ const o=m.reply_outcomes;const total=Object.values(o).reduce((a,b)=>a+b,0);
+ add('Patient messages',total);add('Replied / merged',(o.replied||0)+(o.merged||0));add('Staff handled',o.staff||0);
+ add('No reply (alerted)',o.alerted||0);add('Fallback replies',o.fallback||0);add('👍 / 👎',m.feedback.up+' / '+m.feedback.down);
+ add('Reviewed: ok / wrong / unsafe',(m.review_verdicts.ok||0)+' / '+(m.review_verdicts.wrong||0)+' / '+(m.review_verdicts.unsafe||0));
+ add('Reports read / delivered',(m.report_deliveries.read||0)+' / '+(m.report_deliveries.delivered||0));
+ add('Reports failed',m.report_deliveries.failed||0);add('Open alerts',m.open_alerts);add('AI cost (USD)',m.ai_cost_usd);
+ card.append(k);v.replaceChildren(card)}
+
+async function poll(){try{
+  const [a,r]=await Promise.all([api('/admin/alerts'),api('/admin/review')]);
+  document.getElementById('c-alerts').textContent=a.length||'';document.getElementById('c-review').textContent=r.length||'';
+  document.getElementById('c-inbox').textContent=a.filter(x=>URGENT.has(x.type)).length||'';
+  const n=await api('/admin/notifications?since_id='+lastAlertId);
+  for(const x of n){if(lastAlertId&&'Notification'in window&&Notification.permission==='granted')
+    new Notification((LABEL[x.type]||x.type)+' · '+x.masked,{body:'Open the staff dashboard',tag:'alert-'+x.id});lastAlertId=Math.max(lastAlertId,x.id)}
+  if(!lastAlertId&&n.length)lastAlertId=n[n.length-1].id;localStorage.setItem('lastAlertId',lastAlertId);
+  document.title=(a.length?'('+a.length+') ':'')+'Staff · Lab Report Assistant';
+  document.getElementById('clock').textContent='updated '+new Date().toLocaleTimeString([], {timeStyle:'short'})}catch(e){}}
+function enableNotif(){if('Notification'in window)Notification.requestPermission().then(p=>{document.getElementById('notifbtn').textContent=p==='granted'?'Alerts on':'Enable alerts'})}
+function boot(){if(!K()){document.getElementById('login').hidden=false;return}document.getElementById('login').hidden=true;
+ document.getElementById('app').hidden=false;if('Notification'in window&&Notification.permission==='granted')document.getElementById('notifbtn').textContent='Alerts on';
+ render();poll();setInterval(poll,20000);setInterval(()=>{if(tab!=='inbox'||!selected)render()},60000)}
+boot();
+</script></body></html>

@@ -11,7 +11,7 @@ from app import db
 from app.config import settings
 from app.reports import pipeline
 from app.retention import cleanup, daily_cleanup_loop, undelivered_loop
-from app.routes import admin, console, ingest, links, simulator, webhook
+from app.routes import admin, console, ingest, links, simulator, staff, webhook
 from app.utils import mask_phone, setup_logging
 
 log = logging.getLogger("labbot")
@@ -72,6 +72,7 @@ app.include_router(admin.router, tags=["admin"])
 app.include_router(simulator.router, tags=["simulator"])
 app.include_router(console.router, tags=["console"])
 app.include_router(links.router, tags=["links"])
+app.include_router(staff.router, tags=["staff"])
 
 
 @app.get("/health")
