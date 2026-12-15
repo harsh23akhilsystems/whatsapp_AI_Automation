@@ -127,6 +127,9 @@ def ready_message(report: dict, tests: list[dict], lang: str) -> Out:
     if c["attention"]:
         lines.append(_t(lang, f"• 🔴 {c['attention']} {_plural(c['attention'], 'needs', 'need')} attention",
                         f"• 🔴 {c['attention']} पर ध्यान देना ज़रूरी", f"• 🔴 {c['attention']} par dhyan dena zaroori"))
+    if c["unknown"]:  # text results, ratios without a range: counted so the lines add up to the total
+        lines.append(_t(lang, f"• ⚪ {c['unknown']} without a reference range",
+                        f"• ⚪ {c['unknown']} बिना रेफरेंस रेंज के", f"• ⚪ {c['unknown']} bina reference range ke"))
     if c["critical"]:
         lines += ["", _t(lang,
                          "One or more results need your doctor's attention today. Our lab team will also call you.",
@@ -170,19 +173,35 @@ def overview(report: dict, tests: list[dict], lang: str) -> Out:
         lines.append(_t(lang, "All your results with a normal range are within it 👍",
                         "आपके सभी रिज़ल्ट सामान्य सीमा में हैं 👍", "Aapke saare results normal range mein hain 👍"))
         return Out("\n".join(lines), [btn(lang, "all_tests"), btn(lang, "talk_lab")])
-    if c["normal"] >= len(bad):
-        lines.append(_t(lang, "Most of your results look fine. A few need a look 👇",
-                        "आपके ज़्यादातर रिज़ल्ट ठीक हैं। कुछ पर ध्यान देना है 👇",
-                        "Aapke zyadatar results theek hain. Kuch par dhyan dena hai 👇"))
-    else:
-        lines.append(_t(lang, "Several results are outside the normal range 👇",
-                        "कई रिज़ल्ट सामान्य सीमा से बाहर हैं 👇", "Kai results normal range se bahar hain 👇"))
+    lines.append(attention_line(tests, lang, named))
     order = {"critical": 0, "moderate": 1, "mild": 2}
     for t in sorted(bad, key=lambda t: order[t["severity"]])[:5]:
         lines.append(test_line(t, lang))
     if len(bad) > 5:
         lines.append(_t(lang, f"…and {len(bad) - 5} more", f"…और {len(bad) - 5}", f"…aur {len(bad) - 5}"))
     return Out("\n".join(lines), [btn(lang, "out_of_range"), btn(lang, "all_tests"), btn(lang, "talk_lab")])
+
+
+def attention_line(tests: list[dict], lang: str, named: dict[str, str]) -> str:
+    """Built from the real counts: which groups are out of range, never "look fine" when many are not."""
+    c = C.counts(tests)
+    bad = [t for t in tests if t["severity"] in ("mild", "moderate", "critical")]
+    groups: list[str] = []
+    for t in sorted(bad, key=lambda t: {"critical": 0, "moderate": 1, "mild": 2}[t["severity"]]):
+        g = named.get(t["category"], t["test"])
+        if g not in groups:
+            groups.append(g)
+    first = groups[0] if groups else ""
+    rest = len(bad) - sum(1 for t in bad if named.get(t["category"], t["test"]) == first)
+    others = _t(lang, f" and {rest} other {_plural(rest, 'result', 'results')}", f" और {rest} दूसरे रिज़ल्ट",
+                f" aur {rest} aur results") if rest else ""
+    if c["normal"] > len(bad):
+        return _t(lang, f"{c['normal']} of {c['total']} results are normal, but your {first}{others} need attention 👇",
+                  f"{c['total']} में से {c['normal']} रिज़ल्ट नॉर्मल हैं, लेकिन आपके {first}{others} पर ध्यान देना है 👇",
+                  f"{c['total']} mein se {c['normal']} results normal hain, lekin aapke {first}{others} par dhyan dena hai 👇")
+    return _t(lang, f"{len(bad)} results are outside the normal range, mainly your {first}{others} 👇",
+              f"{len(bad)} रिज़ल्ट नॉर्मल रेंज से बाहर हैं, खासकर आपके {first}{others} 👇",
+              f"{len(bad)} results normal range se bahar hain, khaaskar aapke {first}{others} 👇")
 
 
 def out_of_range(tests: list[dict], lang: str) -> Out:
@@ -252,6 +271,13 @@ def thanks(lang: str) -> Out:
     return Out(_t(lang, "You're welcome 🙂 Message me anytime if you have a question about your report.",
                   "आपका स्वागत है 🙂 रिपोर्ट के बारे में कोई भी सवाल हो तो कभी भी मैसेज करें।",
                   "Koi baat nahi 🙂 Report ke baare mein koi bhi sawal ho to kabhi bhi message kijiye."))
+
+
+def fallback(lang: str) -> Out:
+    return Out(_t(lang, "Sorry, I couldn't get that. Could you ask again in a different way?",
+                  "माफ़ कीजिए, मैं समझ नहीं पाया। क्या आप दूसरे तरीके से पूछ सकते हैं?",
+                  "Sorry, main samajh nahi paaya. Kya aap thoda alag tarike se pooch sakte hain?"),
+               [btn(lang, "summary"), btn(lang, "out_of_range"), btn(lang, "talk_lab")])
 
 
 def wait_message(lang: str) -> Out:

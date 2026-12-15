@@ -198,19 +198,21 @@ async def test_emergency_gets_112_and_staff_alert_without_llm(fake_llm):
     assert db.col("handoffs").find_one({"phone": PH, "type": "emergency"})
 
 
-async def test_talk_to_lab_button_pauses_bot_until_resolved(client, fake_llm):
+async def test_talk_to_lab_keeps_bot_answering_until_staff_take_over(client, fake_llm):
     seed_report(PH)
+    fake_llm.responder = lambda m, p: {"reply": "Your HbA1c is in the normal range.", "handoff": False,
+                                       "language": "en", "used_tests": [], "can_answer": True,
+                                       "answer_source": "patient_report", "escalation_reason": "none"}
     out = await say(client, "Talk to the lab", type="interactive", reply_id="talk_lab")
-    assert "team" in out[0]["text"]
-    h = db.col("handoffs").find_one({"phone": PH, "type": "human"})
-    assert h and db.col("patients").find_one({"_id": PH})["bot_paused_until"]
-    assert await say(client, "is my sugar ok?") == []  # staff are handling it: the bot stays quiet
-    assert (await say(client, "chest pain, can't breathe"))[0]["text"].count("112")  # emergencies still answered
-    r = await client.post(f"/admin/handoffs/{h['_id']}/resolve", headers={"X-API-Key": "admin-key"})
-    assert r.status_code == 200 and "bot_paused_until" not in db.col("patients").find_one({"_id": PH})
-    fake_llm.responder = lambda m, p: {"reply": "Your HbA1c is normal.", "handoff": False, "language": "en",
-                                       "used_tests": [], "can_answer": True, "answer_source": "patient_report",
-                                       "escalation_reason": "none"}
+    assert "team" in out[0]["text"] and db.col("handoffs").find_one({"phone": PH, "type": "human"})
+    assert "bot_paused_until" not in db.col("patients").find_one({"_id": PH})
+    assert await say(client, "is my sugar ok?")  # "meanwhile, ask me anything" must be true
+    ah = {"X-API-Key": "admin-key"}
+    r = await client.post(f"/admin/conversations/{PH}/reply", headers=ah, json={"text": "Hi, this is Neha from the lab."})
+    assert r.status_code == 200 and r.json()["bot_paused"]
+    assert await say(client, "ok thanks neha") == []  # staff are talking: the bot stays quiet
+    assert "112" in (await say(client, "chest pain, can't breathe"))[0]["text"]  # emergencies always answered
+    assert (await client.post(f"/admin/conversations/{PH}/release", headers=ah)).status_code == 200
     assert await say(client, "is my sugar ok?")
 
 

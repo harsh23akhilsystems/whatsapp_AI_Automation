@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 
 from app.ai.llm import estimate_cost
 from app.config import settings
@@ -120,6 +121,35 @@ def resolve(handoff_id: int, x_api_key: str | None = Header(default=None)):
     if not db.col("handoffs").find_one({"phone": h["phone"], "type": "human", "resolved": False}):
         db.col("patients").update_one({"_id": h["phone"]}, {"$unset": {"bot_paused_until": ""}})  # bot resumes
     return {"ok": True}
+
+
+class StaffReply(BaseModel):
+    text: str
+
+
+@router.post("/conversations/{phone}/reply")
+async def staff_reply(phone: str, body: StaffReply, x_api_key: str | None = Header(default=None)):
+    """A staff member writes to the patient: the bot stays quiet for this chat until released
+    (or HANDOFF_PAUSE_HOURS pass). Emergencies are still answered by the bot."""
+    _auth(x_api_key)
+    if not is_valid_phone(phone) or not body.text.strip():
+        raise HTTPException(422, "phone and text are required")
+    from app.ai import memory
+    from app.ai.answer import pause_bot
+    from app.whatsapp.client import get_client
+    res = await get_client().send_text(phone, body.text.strip()[:4000])
+    memory.save_message(phone, "out", body.text.strip()[:4000], meta={"kind": "staff", "outbox_id": res.outbox_id})
+    pause_bot(phone)
+    return {"status": res.status, "bot_paused": True}
+
+
+@router.post("/conversations/{phone}/release")
+def staff_release(phone: str, x_api_key: str | None = Header(default=None)):
+    """Staff are done: the bot answers this patient again."""
+    _auth(x_api_key)
+    from app.ai.answer import resume_bot
+    resume_bot(phone)
+    return {"bot_paused": False}
 
 
 @router.get("/reports/{report_id}/extraction")

@@ -183,6 +183,7 @@ def counts(tests: list[dict]) -> dict:
         else:
             c["unknown"] += 1
         c["critical"] += s == "critical"
+    assert c["normal"] + c["mild"] + c["attention"] + c["unknown"] == c["total"], "status counts must add up"
     return c
 
 

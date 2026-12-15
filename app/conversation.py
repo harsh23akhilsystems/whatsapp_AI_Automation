@@ -116,7 +116,36 @@ async def handle_message(msg: dict, profile_name: str | None = None) -> None:
 
 async def respond(phone: str, text: str, *, interactive_id: str = "", inbound_id: int | None = None,
                   after_ready: bool = False) -> None:
-    """Answer one (already stored) inbound message and send the reply message(s)."""
+    """Answer one (already stored) inbound message and send the reply message(s). Never silent:
+    any failure is logged and the patient gets a safe fallback with buttons."""
+    try:
+        await _respond(phone, text, interactive_id=interactive_id, inbound_id=inbound_id, after_ready=after_ready)
+    except Exception as e:  # noqa: BLE001 - last line of defence for "every message gets a reply"
+        log.exception("turn failed for %s", mask_phone(phone))
+        record_error("turn", f"{type(e).__name__}: {str(e)[:200]}")
+        await send_fallback(phone)
+
+
+async def send_fallback(phone: str) -> None:
+    from app import flow
+    from app.ai import replies as R
+    try:
+        lang = flow.patient_lang(phone)
+    except Exception:  # noqa: BLE001 - the database itself may be the failure
+        lang = "en"
+    out = R.fallback(lang)
+    try:
+        await flow.send_out(phone, out)
+    except Exception:  # noqa: BLE001 - window check needs the DB: plain text still goes out
+        await get_client().send_text(phone, out.text)
+    try:
+        memory.save_message(phone, "out", out.text, meta={"kind": "fallback", "intent": "fallback"})
+    except Exception:  # noqa: BLE001
+        log.warning("could not store fallback reply for %s", mask_phone(phone))
+
+
+async def _respond(phone: str, text: str, *, interactive_id: str = "", inbound_id: int | None = None,
+                   after_ready: bool = False) -> None:
     from app import flow
     from app.ai import replies as R
     client = get_client()
@@ -136,7 +165,10 @@ async def respond(phone: str, text: str, *, interactive_id: str = "", inbound_id
         memory.save_message(phone, "out", f"[PDF report {ans.send_pdf}]",
                             meta={"kind": "document", "outbox_id": r.outbox_id})
         return
-    parts = ans.parts or [ans.reply]
+    parts = [p for p in (ans.parts or [ans.reply]) if p.strip()]
+    if not parts:  # a reply must never be empty
+        await send_fallback(phone)
+        return
     for i, part in enumerate(parts):
         last = i == len(parts) - 1
         out = R.Out(part, ans.buttons if last else [], ans.list_button if last else "",

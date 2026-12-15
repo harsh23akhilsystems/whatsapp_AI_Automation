@@ -34,6 +34,11 @@ async def lifespan(app: FastAPI):
     log.info("WHATSAPP_MODE=%s | Claude model=%s (key %s) | MongoDB db=%s | live allowed=%s",
              settings.whatsapp_mode, settings.llm_model, "set" if settings.llm_enabled else "MISSING",
              settings.mongodb_db, [mask_phone(n) for n in settings.live_allowed_numbers])
+    if settings.report_ready_template == "hello_world":
+        # TODO(go-live): create + get approval for the Utility template in docs/whatsapp_templates.md,
+        # then set REPORT_READY_TEMPLATE=report_ready_v1, TEMPLATE_PARAMS=name,tests,date in .env
+        log.warning("REPORT_READY_TEMPLATE is Meta's demo 'hello_world': patients outside the 24h window get a "
+                    "demo greeting. Set the approved Utility template (docs/whatsapp_templates.md).")
     if settings.whatsapp_mode == "live":
         log.warning("LIVE MODE: real WhatsApp messages will be sent (budget %d)", settings.live_message_budget)
     yield

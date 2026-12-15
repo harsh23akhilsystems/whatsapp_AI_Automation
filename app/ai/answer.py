@@ -273,8 +273,13 @@ def _from_out(out: R.Out, lang: str, intent: str, **kw) -> Answer:
 
 
 def pause_bot(phone: str) -> None:
+    """Only when a staff member actually takes over the chat (replies from the dashboard)."""
     until = db.utcnow() + timedelta(hours=settings.handoff_pause_hours)
     db.col("patients").update_one({"_id": phone}, {"$set": {"bot_paused_until": until}}, upsert=True)
+
+
+def resume_bot(phone: str) -> None:
+    db.col("patients").update_one({"_id": phone}, {"$unset": {"bot_paused_until": ""}})
 
 
 def bot_paused(phone: str) -> bool:
@@ -303,7 +308,6 @@ async def answer_message(phone: str, text: str, *, inbound_id: int | None = None
     if first.intent == "talk_to_human":
         already = handoff_open(phone)
         await alerts.alert("human", phone, reason="patient asked for the lab team")
-        pause_bot(phone)
         return _finalize(phone, Answer(msg_handoff(lang, already), handoff=True, language=lang,
                                        events=["handoff_request"], intent="talk_to_human"))
 
