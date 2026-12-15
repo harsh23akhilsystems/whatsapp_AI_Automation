@@ -9,6 +9,28 @@ PHONE_RE = re.compile(r"^[1-9]\d{9,14}$")  # E.164 digits without '+'
 log = logging.getLogger("labbot")
 
 
+_NOT_NAMES = {"test", "testing", "patient", "user", "name", "na", "nil", "none", "null", "unknown", "abc", "xyz",
+              "asdf", "qwerty", "demo", "sample", "dummy", "self", "customer", "client", "mr", "mrs", "ms", "dr"}
+_TITLES = re.compile(r"^(mr|mrs|ms|miss|dr|shri|smt|kumari|master|baby)\.?\s+", re.I)
+
+
+def usable_first_name(full: str | None) -> str:
+    """The first name if it looks like a real name, else "" (greet without a name).
+    Rejected: digits or symbols, < 2 letters, placeholder words ("test", "patient"), repeated letters or
+    syllables ("Tytyty", "Aaaa", "Abab"), no vowel in a Latin name ("Xyz")."""
+    n = _TITLES.sub("", (full or "").strip())
+    n = _TITLES.sub("", n)
+    word = n.split()[0].strip(".,'-") if n.split() else ""
+    if len(word) < 2 or re.search(r"[^A-Za-z\u0900-\u097F'-]", word) or word.lower() in _NOT_NAMES:
+        return ""
+    low = word.lower()
+    if re.fullmatch(r"(.{1,3})\1{2,}.{0,2}", low) or len(set(low)) == 1:  # tytyty, ababab, aaaa
+        return ""
+    if low.isascii() and len(low) >= 3 and not re.search(r"[aeiouy]", low):
+        return ""
+    return word.title() if word.isascii() else word
+
+
 def normalize_phone(raw: str) -> str:
     return re.sub(r"[\s\-()+]", "", raw or "")
 

@@ -36,11 +36,10 @@ def window_open(phone: str) -> bool:
 
 
 def first_name(full: str | None) -> str:
-    """First name only (privacy: the template may be seen by others). Titles dropped."""
-    words = [w for w in re.split(r"\s+", (full or "").strip()) if w]
-    words = [w for w in words if w.rstrip(".").lower() not in ("mr", "mrs", "ms", "miss", "dr", "master", "baby",
-                                                                 "smt", "shri", "kumari")]
-    return words[0].strip(".,").title()[:30] if words else "there"
+    """First name only (privacy: the template may be seen by others). Titles dropped; a name that doesn't
+    look real ("Tytyty", "test", "123") becomes "there" ("Hi there")."""
+    from app.utils import usable_first_name
+    return usable_first_name(full)[:30] or "there"
 
 
 def _date(report_date: str | None) -> datetime | None:
@@ -56,7 +55,8 @@ def report_filename(report_date: str | None, patient_name: str | None = None) ->
     """MySmartLab_Report_<FirstName>_<DD-MMM-YYYY>.pdf"""
     lab = re.sub(r"[^0-9A-Za-z]", "", settings.lab_name) or "Lab"
     d = _date(report_date)
-    name = re.sub(r"[^0-9A-Za-z]", "", first_name(patient_name)) or "Patient"
+    from app.utils import usable_first_name
+    name = re.sub(r"[^0-9A-Za-z]", "", usable_first_name(patient_name)) or "Patient"
     return f"{lab}_Report_{name}_{d.strftime('%d-%b-%Y') if d else 'latest'}.pdf"
 
 

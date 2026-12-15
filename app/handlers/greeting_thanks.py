@@ -6,7 +6,8 @@ from app.handlers.base import IntentHandler
 from app.handlers.registry import register
 from app.understanding.normalizer import normalize
 
-THANKS = {"thanks", "thank you", "thank u", "thx", "ty", "ok", "okay", "k", "done", "great", "nice", "theek hai",
+THANKS = {"thanks", "thank you", "thank u", "thanku", "thnx", "thanx", "thx", "ty", "ok", "okk", "okay", "k", "done",
+          "great", "nice", "theek hai",
           "achha", "accha", "shukriya", "dhanyavaad", "dhanyawad", "ok thanks", "ok thank you", "👍", "🙏",
           "धन्यवाद", "ठीक है", "शुक्रिया"}
 
@@ -14,7 +15,8 @@ THANKS = {"thanks", "thank you", "thank u", "thx", "ty", "ok", "okay", "k", "don
 @register
 class GreetingThanks(IntentHandler):
     name = "greeting_thanks"
-    cues = ("hi", "hello", "hey", "namaste", "namaskar", "good morning", "good evening", "good afternoon",
+    cues = ("hi", "hii", "hello", "helo", "helloo", "hellow", "hlo", "hloo", "hey", "heyy", "hy", "hie",
+            "namaste", "namaskar", "good morning", "good evening", "good afternoon", "gm",
             "नमस्ते", "हेलो", "हाय", *THANKS)
     priority = 8
     whole_message = True

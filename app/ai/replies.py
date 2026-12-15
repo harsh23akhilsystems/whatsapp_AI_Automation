@@ -6,7 +6,6 @@ Languages: en, hi (Devanagari), hinglish (casual Roman script). Other languages 
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -48,9 +47,9 @@ def btn(lang: str, key: str) -> tuple[str, str]:
 # ------------------------------------------------------------------ helpers ---
 
 def first_name(name: str | None) -> str:
-    n = (name or "").strip()
-    n = re.sub(r"^(mr|mrs|ms|miss|dr|shri|smt|kumari)\.?\s+", "", n, flags=re.I)
-    return n.split()[0].title() if n else ""
+    """Empty when the stored name doesn't look like a real one: the greeting is then just "Hi 👋"."""
+    from app.utils import usable_first_name
+    return usable_first_name(name)
 
 
 def nice_date(iso: str | None) -> str:

@@ -111,6 +111,24 @@ async def _rate_notice(phone: str) -> None:
     memory.save_message(phone, "out", msg, meta={"kind": "rate_limited"})
 
 
+SUMMARY_GRACE_S = 120
+
+
+def _is_thanks(text: str) -> bool:
+    from app.handlers.greeting_thanks import THANKS
+    from app.understanding.normalizer import normalize
+    return normalize(text) in {normalize(x) for x in THANKS}
+
+
+def _summary_just_sent(phone: str) -> bool:
+    """The report card was the bot's last message, less than SUMMARY_GRACE_S ago."""
+    last = db.col("messages").find_one({"phone": phone, "direction": "out"}, {"meta.kind": 1, "created_at": 1},
+                                       sort=[("_id", -1)])
+    if not last or (last.get("meta") or {}).get("kind") != "report_ready":
+        return False
+    return (db.utcnow() - last["created_at"]).total_seconds() < SUMMARY_GRACE_S
+
+
 def _plan(phone: str, g: Group, flushed: bool) -> str:
     """What to do with one group: media | staff | summary_was_answer | answer."""
     from app.privacy import ratelimit
@@ -122,8 +140,11 @@ def _plan(phone: str, g: Group, flushed: bool) -> str:
     if bot_paused(phone) and not G.is_emergency(g.text):
         log.info("staff are handling %s: message stored only", mask_phone(phone))
         return "staff"
-    if flushed and quick_intent(g.text, g.interactive_id) in ("greeting_thanks", "get_report", "report_overview"):
+    small = quick_intent(g.text, g.interactive_id)
+    if flushed and small in ("greeting_thanks", "get_report", "report_overview"):
         return "summary_was_answer"  # e.g. "Explain my report" on the template: the summary card is the answer
+    if small == "greeting_thanks" and not _is_thanks(g.text) and _summary_just_sent(phone):
+        return "summary_was_answer"  # "hii" right after the card (which already greets): nothing extra
     if consent.keyword(g.text):
         return "consent"
     return "answer"
