@@ -2,7 +2,7 @@
 
 **362/363 correct = 99.7%** (intent and, where set, the right number in the reply). Fake AI: code paths only.
 
-Per-question processing time (no AI wait): p50 17.3 ms, p95 28.0 ms
+Per-question processing time (no AI wait): p50 18.4 ms, p95 29.7 ms
 
 
 ## By lang
