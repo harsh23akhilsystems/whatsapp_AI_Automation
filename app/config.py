@@ -57,6 +57,13 @@ class Settings:
     whatsapp_app_id: str = ""               # only for scripts/submit_templates.py
     undelivered_retry_hours: float = 6.0    # template not delivered after this -> retry once, then staff
     consent_required: bool = True           # proactive messages only to numbers that opted in
+    office_hours: str = "09:00-19:00"
+    office_days: str = "Mon-Sat"
+    office_tz: str = "Asia/Kolkata"
+    stt_provider: str = ""                  # speech-to-text for voice notes; empty = off
+    media_vision: bool = False              # read photos of reports with Claude (paid call per photo)
+    max_media_mb: float = 10.0
+    reply_watchdog_minutes: float = 5.0     # inbound message without an outcome after this -> staff alert
     template_language: str = "en_US"
     template_language_hi: str = ""      # language code of the Hindi variant, e.g. "hi" (empty = English only)
     template_params: str = ""           # what fills {{1}},{{2}},..: e.g. "name,tests,date" ("" for hello_world)
@@ -151,6 +158,13 @@ def load_settings() -> Settings:
         whatsapp_app_id=_env("WHATSAPP_APP_ID", ""),
         undelivered_retry_hours=float(_env("UNDELIVERED_RETRY_HOURS", "6") or 6),
         consent_required=_bool("CONSENT_REQUIRED", True),
+        office_hours=_env("OFFICE_HOURS", "09:00-19:00"),
+        office_days=_env("OFFICE_DAYS", "Mon-Sat"),
+        office_tz=_env("OFFICE_TZ", "Asia/Kolkata"),
+        stt_provider=_env("STT_PROVIDER", "").lower(),
+        media_vision=_bool("MEDIA_VISION", False),
+        max_media_mb=float(_env("MAX_MEDIA_MB", "10") or 10),
+        reply_watchdog_minutes=float(_env("REPLY_WATCHDOG_MINUTES", "5") or 5),
         template_language=_env("TEMPLATE_LANGUAGE", "en_US"),
         template_language_hi=_env("TEMPLATE_LANGUAGE_HI", ""),
         template_params=_env("TEMPLATE_PARAMS", ""),

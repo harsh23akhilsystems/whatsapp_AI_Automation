@@ -112,7 +112,6 @@ def handoff_open(phone: str) -> bool:
     return db.col("handoffs").find_one({"phone": phone, "resolved": False}, {"_id": 1}) is not None
 
 
-MEDIA_REPLY = "I can only read text messages right now, please type your question."
 
 
 def msg_help() -> str:

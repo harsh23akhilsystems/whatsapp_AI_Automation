@@ -26,4 +26,5 @@ ignore_missing_imports = true
 warn_unused_ignores = true
 check_untyped_defs = false
 files = ["app/domain", "app/understanding", "app/handlers", "app/composer", "app/knowledge", "app/infra",
+         "app/inbound", "app/providers", "app/delivery.py", "app/consent.py", "app/audit.py",
          "app/workers", "app/reports/report_repository.py"]

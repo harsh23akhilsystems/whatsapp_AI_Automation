@@ -5,6 +5,7 @@ from app.ai import answer as A
 from app.domain.models import Question, Reply, TurnContext
 from app.handlers.base import IntentHandler
 from app.handlers.registry import register
+from app.infra import office_hours
 
 
 @register
@@ -19,4 +20,12 @@ class TalkToHuman(IntentHandler):
     async def handle(self, ctx: TurnContext, q: Question) -> Reply:
         already = A.handoff_open(ctx.phone)
         await alerts.alert("human", ctx.phone, reason="patient asked for the lab team")
-        return Reply(A.msg_handoff(ctx.lang, already), intent=self.name, handoff=True, events=["handoff_request"])
+        text = A.msg_handoff(ctx.lang, already)
+        events = ["handoff_request"]
+        if not office_hours.is_open():
+            hrs = office_hours.hours_text()
+            text += A._t(ctx.lang, f"\n\nOur team is in from {hrs}, so they'll get back to you then.",
+                         f"\n\nहमारी टीम {hrs} उपलब्ध रहती है, तब आपसे संपर्क करेगी।",
+                         f"\n\nHamari team {hrs} available rehti hai, tab aapse contact karegi.")
+            events.append("handoff_outside_hours")
+        return Reply(text, intent=self.name, handoff=True, events=events)

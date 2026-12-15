@@ -76,7 +76,7 @@ def rule_based_parse(tables: list[list[list[str]]]) -> list[dict]:
         if not tbl:
             continue
         header = [h.lower() for h in tbl[0]]
-        idx = {}
+        idx: dict[str, int] = {}
         for i, h in enumerate(header):
             if "test" in h or "investigation" in h or "parameter" in h:
                 idx.setdefault("test", i)

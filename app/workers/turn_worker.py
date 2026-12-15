@@ -7,10 +7,10 @@ import logging
 import time
 from dataclasses import dataclass
 
-from app import consent
+from app import consent, db
 from app.ai import guardrails as G
 from app.ai import memory
-from app.ai.answer import MEDIA_REPLY, bot_paused
+from app.ai.answer import bot_paused
 from app.infra.idempotency import MongoIdempotencyStore
 from app.infra.queue import Inbound
 from app.infra.timing import Trace
@@ -29,21 +29,38 @@ class Group:
     inbound_id: int
     media_only: bool = False
     received_at: float = 0.0     # monotonic time the last message of the group arrived
+    message: dict | None = None  # the raw message of a non-text group
+    merged_ids: tuple[int, ...] = ()  # earlier messages answered by this group's reply
 
 
-def _group(stored: list[tuple[str, str, str, int]], arrived: list[float]) -> list[Group]:
+Stored = tuple[str, str, str, int, dict]
+
+
+def _group(stored: list[Stored], arrived: list[float]) -> list[Group]:
     groups: list[Group] = []
-    for (body, iid, _mtype, in_id), at in zip(stored, arrived, strict=True):
+    for (body, iid, _mtype, in_id, msg), at in zip(stored, arrived, strict=True):
         if not body and not iid:
-            groups.append(Group("", "", in_id, media_only=True, received_at=at))
+            groups.append(Group("", "", in_id, media_only=True, received_at=at, message=msg))
         elif iid or not groups or groups[-1].interactive_id or groups[-1].media_only:
             groups.append(Group(body, iid, in_id, received_at=at))
         else:  # merge texts sent in a burst: "mera cholestrol high h ya low" + "non- hdl cholesterol kitna h"
-            groups[-1] = Group(groups[-1].text + "\n" + body, "", in_id, received_at=at)
+            prev = groups[-1]
+            groups[-1] = Group(prev.text + "\n" + body, "", in_id, received_at=at,
+                               merged_ids=(*prev.merged_ids, prev.inbound_id))
     return groups
 
 
-def _store_inbound(phone: str, batch: list[Inbound]) -> list[tuple[str, str, str, int]]:
+def _mark(g: Group, outcome: str) -> None:
+    """Reply guarantee: every inbound message ends with an outcome (checked by reply_watchdog)."""
+    now = db.utcnow()
+    if g.merged_ids:
+        db.col("messages").update_many({"_id": {"$in": list(g.merged_ids)}},
+                                       {"$set": {"outcome": "merged", "outcome_at": now}, "$unset": {"pending_reply": ""}})
+    db.col("messages").update_one({"_id": g.inbound_id},
+                                  {"$set": {"outcome": outcome, "outcome_at": now}, "$unset": {"pending_reply": ""}})
+
+
+def _store_inbound(phone: str, batch: list[Inbound]) -> list[Stored]:
     from app.conversation import _parse_inbound, _touch_patient
     _touch_patient(phone, batch[-1].profile_name)  # opens the 24h window
     out = []
@@ -55,8 +72,24 @@ def _store_inbound(phone: str, batch: list[Inbound]) -> list[tuple[str, str, str
         else:
             in_id = memory.save_message(phone, "in", body or iid, msg_type="text", wa_message_id=wa_id,
                                         meta={"interactive_id": iid} if iid else None)
-        out.append((body, iid, mtype, in_id))
+        db.col("messages").update_one({"_id": in_id}, {"$set": {"pending_reply": True}})
+        out.append((body, iid, mtype, in_id, item.message))
     return out
+
+
+async def _non_text(phone: str, g: Group) -> str:
+    """Voice / photo / PDF / sticker / reaction / location / ... Returns the outcome."""
+    from app import flow
+    from app.ai.answer import answer_message
+    from app.conversation import deliver
+    from app.inbound import non_text
+    lang = await asyncio.to_thread(flow.patient_lang, phone)
+    out = await non_text.handle(phone, g.message or {}, lang)
+    if out.status == "as_text":  # e.g. a transcribed voice note
+        await deliver(phone, await answer_message(phone, out.as_text, inbound_id=g.inbound_id), out.as_text)
+        return "replied"
+    await non_text.send(phone, out)
+    return "ignored" if out.status == "ignored" else "replied"
 
 
 async def _consent_reply(phone: str, text: str) -> None:
@@ -93,10 +126,10 @@ async def _answer_groups(phone: str, groups: list[Group], flushed: bool, trace: 
             for i, (g, p) in enumerate(zip(groups, plans, strict=True)) if p == "answer"}
     results: list[str] = []
     for i, (g, plan) in enumerate(zip(groups, plans, strict=True)):
+        outcome = {"staff": "staff", "summary_was_answer": "replied"}.get(plan, "replied")
         try:
             if plan == "media":
-                await get_client().send_text(phone, MEDIA_REPLY)
-                memory.save_message(phone, "out", MEDIA_REPLY, meta={"kind": "media_reply"})
+                outcome = await _non_text(phone, g)
             elif plan == "answer":
                 await deliver(phone, await jobs[i], g.text)
             elif plan == "consent":
@@ -107,6 +140,8 @@ async def _answer_groups(phone: str, groups: list[Group], flushed: bool, trace: 
             record_error("turn", f"{type(e).__name__}: {str(e)[:200]}")
             await send_fallback(phone)
             results.append("fallback")
+            outcome = "fallback"
+        await asyncio.to_thread(_mark, g, outcome)
         trace.reply_ms.append(round((time.monotonic() - g.received_at) * 1000, 1))
     return results
 
@@ -131,6 +166,8 @@ async def run_turn(phone: str, batch: list[Inbound]) -> None:
             log.exception("turn crashed for %s", mask_phone(phone))
             await send_fallback(phone)
             results.append("fallback")
+            from app.inbound.guarantee import close_open
+            await asyncio.to_thread(close_open, phone, "fallback")
         finally:
             for item in batch:
                 await asyncio.to_thread(_store.done, item.message.get("id", ""))

@@ -208,6 +208,22 @@ class WhatsAppClient:
         r.raise_for_status()
         return r.json()["id"]
 
+    async def download_media(self, media_id: str) -> tuple[bytes, str] | None:
+        """A file the patient sent (voice note, photo, PDF): (bytes, mime). Live mode only; None otherwise
+        or when it is larger than MAX_MEDIA_MB."""
+        if self.mode != "live" or not media_id:
+            return None
+        root = f"{settings.whatsapp_graph_base}/{settings.whatsapp_api_version}"
+        async with self._http() as http:
+            meta = await http.get(f"{root}/{media_id}", headers=self._headers())
+            meta.raise_for_status()
+            info = meta.json()
+            if float(info.get("file_size") or 0) > settings.max_media_mb * 1024 * 1024:
+                return None
+            r = await http.get(info["url"], headers=self._headers())
+            r.raise_for_status()
+        return r.content, str(info.get("mime_type") or "")
+
     # -- public API
     async def send_text(self, phone: str, body: str, report_id: str | None = None) -> SendResult:
         return await self._dispatch(phone, "text", T.text_payload(phone, body), body, report_id=report_id)

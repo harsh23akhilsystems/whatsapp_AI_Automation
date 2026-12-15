@@ -1,6 +1,5 @@
 import json
 
-from app.ai.answer import MEDIA_REPLY
 from app.routes.webhook import sign
 from app.whatsapp.sim_payloads import inbound_message, status_update
 from tests.conftest import docs, seed_report
@@ -64,7 +63,7 @@ async def test_media_gets_polite_reply(client, fake_llm):
     for t in ("image", "audio", "sticker", "location", "document", "video"):
         await client.post("/webhook", json=inbound_message(P, None, msg_type=t))
     outs = _outs(P)
-    assert len(outs) == 6 and all(o.text == MEDIA_REPLY for o in outs)
+    assert len(outs) == 6 and all(o.text for o in outs)  # each type: its own short reply (tests/unit/test_inbound_types.py)
     assert not fake_llm.calls
 
 

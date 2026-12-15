@@ -17,7 +17,11 @@ from app.utils import mask_phone, record_error
 log = logging.getLogger("labbot.alerts")
 
 LABELS = {"human": "Patient asked to talk to the lab", "critical_value": "Critical value in a report",
-          "needs_review": "Report needs manual review", "emergency": "Patient described emergency symptoms"}
+          "needs_review": "Report needs manual review", "emergency": "Patient described emergency symptoms",
+          "template_failed": "Report template could not be sent", "undelivered": "Report not delivered",
+          "no_consent": "Report ready but no WhatsApp consent", "unanswered": "A patient message got no reply",
+          "review": "Reply picked for quality review", "callback": "Call the patient back (critical value)",
+          "send_failed": "WhatsApp message could not be sent"}
 
 
 async def alert(kind: str, phone: str, *, report_id: str | None = None, reason: str = "") -> int | None:
