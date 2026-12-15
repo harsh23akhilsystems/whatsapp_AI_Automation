@@ -1,0 +1,602 @@
+# Knowledge base for the WhatsApp report assistant.
+# !! To be reviewed and signed off by the lab's pathologist before go-live. !!
+# The assistant only states facts from this file and from the patient's own report.
+#
+# groups: patient words for a whole panel + everyday tips per direction (en / hinglish / hi)
+# tests:  names = how reports print the test; aliases = how patients write it (typos, Hindi, Hinglish)
+#         measures / causes_* = short general education (English; the AI translates when explaining)
+#         doctor = usual specialist; retest_months; fasting_hours (null = not needed); si = unit conversion
+
+version: 1
+
+groups:
+  lipid:
+    category: Lipid
+    names: [lipid profile, lipid, lipid test, cholesterol tests, cholesterol wale test, cholesterol report, charbi wale test, लिपिड प्रोफाइल]
+    label: {en: cholesterol, hinglish: cholesterol, hi: कोलेस्ट्रॉल}
+    tips_high:
+      en: [Cut down fried and sugary food, Walk 30 minutes every day, "Eat more oats, dal, vegetables and fruit"]
+      hinglish: [Tala hua aur meetha kam karein, Roz 30 min walk, "Oats, daal, sabziyan, fal zyada"]
+      hi: [तला हुआ और मीठा कम करें, रोज़ 30 मिनट टहलें, "ओट्स, दाल, सब्ज़ियाँ और फल ज़्यादा लें"]
+    tips_low:
+      en: [Stay active every day, "Include nuts, seeds and healthy oils in small amounts"]
+      hinglish: [Roz active rahiye, "Thode nuts, beej aur healthy oil khane mein shamil karein"]
+      hi: [रोज़ सक्रिय रहें, "थोड़े मेवे, बीज और अच्छा तेल खाने में शामिल करें"]
+  diabetes:
+    category: Diabetes
+    names: [sugar, sugar test, sugar level, shugar, suger, diabetes, diabetic, madhumeh, blood sugar, 3 mahine ki sugar, teen mahine ki sugar, शुगर, शुगर लेवल, डायबिटीज, मधुमेह]
+    label: {en: sugar, hinglish: sugar, hi: शुगर}
+    tips_high:
+      en: [Cut sweets, sugary drinks and maida, Walk 30 minutes after meals, "Choose whole grains, dal and salads"]
+      hinglish: [Meetha, cold drink aur maida kam karein, Khane ke baad 30 min walk, "Saabut anaaj, daal aur salad zyada"]
+      hi: [मीठा, कोल्ड ड्रिंक और मैदा कम करें, खाने के बाद 30 मिनट टहलें, "साबुत अनाज, दाल और सलाद ज़्यादा लें"]
+    tips_low:
+      en: [Don't skip meals, Keep a small snack handy]
+      hinglish: [Khana skip mat kijiye, Saath mein halka snack rakhiye]
+      hi: [खाना न छोड़ें, साथ में हल्का नाश्ता रखें]
+  thyroid:
+    category: Thyroid
+    names: [thyroid, thairoid, thyroid profile, thyroid test, thyroid level, thyriod, thyroid report, थायराइड, थाइराइड]
+    label: {en: thyroid, hinglish: thyroid, hi: थायराइड}
+    tips_high:
+      en: [Sleep 7-8 hours, Keep up regular exercise, Take your thyroid tests on time as advised]
+      hinglish: [7-8 ghante neend lijiye, Regular exercise jaari rakhiye, Thyroid test samay par karwaiye]
+      hi: [7-8 घंटे की नींद लें, नियमित व्यायाम करें, थायराइड टेस्ट समय पर कराएँ]
+    tips_low:
+      en: [Sleep 7-8 hours, Keep up regular exercise]
+      hinglish: [7-8 ghante neend lijiye, Regular exercise jaari rakhiye]
+      hi: [7-8 घंटे की नींद लें, नियमित व्यायाम करें]
+  liver:
+    category: Liver
+    names: [liver, liver test, liver report, lft, liver function, jigar, kaleja, लिवर, जिगर]
+    label: {en: liver, hinglish: liver, hi: लिवर}
+    tips_high:
+      en: [Avoid alcohol, Cut fried and oily food, Keep a healthy weight]
+      hinglish: [Sharab se door rahiye, Tala aur tel wala khana kam karein, Wazan control mein rakhiye]
+      hi: [शराब से दूर रहें, तला और तेल वाला खाना कम करें, वज़न नियंत्रित रखें]
+    tips_low:
+      en: [Eat enough protein (dal, eggs, paneer), Eat regular meals]
+      hinglish: ["Protein poora lijiye (daal, anda, paneer)", Samay par khana khaiye]
+      hi: ["पूरा प्रोटीन लें (दाल, अंडा, पनीर)", समय पर खाना खाएँ]
+  kidney:
+    category: Kidney
+    names: [kidney, kidney test, kidney report, kft, rft, renal, gurda, gurde, किडनी, गुर्दा]
+    label: {en: kidney, hinglish: kidney, hi: किडनी}
+    tips_high:
+      en: [Drink enough water unless your doctor limits it, Cut extra salt, Avoid painkillers without a doctor's advice]
+      hinglish: [Paani poora piyiye (agar doctor ne mana na kiya ho), Namak kam karein, Bina doctor ke painkiller mat lijiye]
+      hi: [पर्याप्त पानी पिएँ (अगर डॉक्टर ने मना न किया हो), नमक कम करें, बिना डॉक्टर के दर्द की दवा न लें]
+    tips_low:
+      en: [Eat regular balanced meals]
+      hinglish: [Samay par poora khana khaiye]
+      hi: [समय पर पूरा खाना खाएँ]
+  electrolytes:
+    category: Electrolytes
+    names: [electrolytes, electrolyte, salts, body salt, namak, namak ki matra, salt level, नमक, इलेक्ट्रोलाइट]
+    label: {en: salts (electrolytes), hinglish: electrolytes, hi: इलेक्ट्रोलाइट}
+    tips_high:
+      en: [Cut packaged and salty food, Drink enough water]
+      hinglish: [Packet wala aur namkeen khana kam karein, Paani poora piyiye]
+      hi: [पैकेट वाला और नमकीन खाना कम करें, पर्याप्त पानी पिएँ]
+    tips_low:
+      en: [Drink fluids with some salt if you had loose motions or vomiting, Eat regular meals]
+      hinglish: [Dast ya ulti hui ho to ORS/namak-paani lijiye, Samay par khana khaiye]
+      hi: [दस्त या उल्टी हुई हो तो ORS लें, समय पर खाना खाएँ]
+  blood:
+    category: Blood count
+    names: [cbc, blood count, complete blood count, blood test, khoon ki jaanch, khoon ki janch, खून की जांच, सीबीसी]
+    label: {en: blood count, hinglish: blood count, hi: खून की जाँच}
+    tips_high:
+      en: [Drink enough water, Follow up as your doctor advises]
+      hinglish: [Paani poora piyiye, Doctor ki salah se follow up kijiye]
+      hi: [पर्याप्त पानी पिएँ, डॉक्टर की सलाह से फ़ॉलो-अप करें]
+    tips_low:
+      en: ["Eat iron-rich food: green leafy vegetables, dal, jaggery, dates", Have vitamin C (lemon, amla) with meals]
+      hinglish: ["Iron wala khana: hari sabziyan, daal, gud, khajoor", Khane ke saath nimbu ya amla lijiye]
+      hi: ["आयरन वाला खाना: हरी सब्ज़ियाँ, दाल, गुड़, खजूर", खाने के साथ नींबू या आँवला लें]
+  vitamins:
+    category: Vitamins
+    names: [vitamins, vitamin, vitamin test, vitamin report, विटामिन]
+    label: {en: vitamins, hinglish: vitamins, hi: विटामिन}
+    tips_high:
+      en: [Don't take vitamin supplements without your doctor's advice]
+      hinglish: [Bina doctor ki salah ke vitamin supplement mat lijiye]
+      hi: [बिना डॉक्टर की सलाह के विटामिन सप्लीमेंट न लें]
+    tips_low:
+      en: [15-20 minutes of morning sunlight daily, "Milk, curd, eggs and paneer help"]
+      hinglish: [Roz subah 15-20 minute dhoop lijiye, "Doodh, dahi, anda aur paneer lijiye"]
+      hi: [रोज़ सुबह 15-20 मिनट धूप लें, "दूध, दही, अंडा और पनीर लें"]
+  iron:
+    category: Iron
+    names: [iron, iron studies, iron test, iron profile, aayran, आयरन]
+    label: {en: iron, hinglish: iron, hi: आयरन}
+    tips_high:
+      en: [Don't take iron tablets without your doctor's advice]
+      hinglish: [Bina doctor ke iron ki goli mat lijiye]
+      hi: [बिना डॉक्टर के आयरन की गोली न लें]
+    tips_low:
+      en: ["Eat green leafy vegetables, dal, jaggery and dates", Have lemon or amla with meals, Avoid tea right after meals]
+      hinglish: ["Hari sabziyan, daal, gud aur khajoor khaiye", Khane ke saath nimbu ya amla, Khane ke turant baad chai mat lijiye]
+      hi: ["हरी सब्ज़ियाँ, दाल, गुड़ और खजूर खाएँ", खाने के साथ नींबू या आँवला, खाने के तुरंत बाद चाय न लें]
+  inflammation:
+    category: Inflammation
+    names: [inflammation, sujan, soojan, infection marker, सूजन]
+    label: {en: inflammation markers, hinglish: inflammation markers, hi: सूजन के मार्कर}
+    tips_high:
+      en: [Rest well and drink enough water, Follow up with your doctor]
+      hinglish: [Aaram kijiye aur paani poora piyiye, Doctor se follow up kijiye]
+      hi: [आराम करें और पर्याप्त पानी पिएँ, डॉक्टर से फ़ॉलो-अप करें]
+    tips_low: {en: [], hinglish: [], hi: []}
+
+tests:
+  - code: CHOL_TOTAL
+    group: lipid
+    display: Total Cholesterol
+    names: [cholesterol total, total cholesterol, serum cholesterol, cholesterol serum, cholesterol]
+    aliases: [cholestrol, colesterol, chlesterol, kolestrol, cholestral, choleterol, chlostrol, colestrol, कोलेस्ट्रॉल, कोलेस्ट्रोल, charbi, khoon mein charbi]
+    measures: All the cholesterol (a waxy fat) in your blood, good and bad together.
+    causes_high: [diet rich in fried and fatty food, low physical activity, extra weight, family history, low thyroid function]
+    causes_low: [very low-fat diet, overactive thyroid, liver conditions]
+    doctor: General physician (a cardiologist if it is very high)
+    retest_months: 3
+    fasting_hours: 10
+    si: {from: mg/dL, to: mmol/L, factor: 0.02586}
+  - code: LDL
+    group: lipid
+    display: LDL Cholesterol
+    names: [ldl cholesterol, ldl cholesterol direct, ldl direct, ldl, ldl c, low density lipoprotein]
+    aliases: [bad cholesterol, kharab cholesterol, ganda cholesterol, एलडीएल]
+    measures: The "bad" cholesterol that can build up in blood vessels.
+    causes_high: [diet rich in fried and fatty food, low physical activity, extra weight, family history]
+    causes_low: [very low-fat diet]
+    doctor: General physician (a cardiologist if it is very high)
+    retest_months: 3
+    fasting_hours: 10
+    si: {from: mg/dL, to: mmol/L, factor: 0.02586}
+  - code: HDL
+    group: lipid
+    display: HDL Cholesterol
+    names: [hdl cholesterol, hdl, hdl c, hdl direct, high density lipoprotein]
+    aliases: [good cholesterol, achha cholesterol, accha cholesterol, एचडीएल]
+    measures: The "good" cholesterol that helps clear extra cholesterol from the blood.
+    causes_high: [regular exercise, genetics]
+    causes_low: [low physical activity, smoking, extra weight, high sugar levels]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: 10
+    si: {from: mg/dL, to: mmol/L, factor: 0.02586}
+  - code: NON_HDL
+    group: lipid
+    display: Non-HDL Cholesterol
+    names: [non hdl cholesterol, non hdl, nonhdl cholesterol, non hdl c]
+    aliases: [nonhdl, non hdl colesterol, non hdl cholestrol]
+    measures: Total cholesterol minus the good HDL, so all the "bad" types together.
+    causes_high: [diet rich in fried and fatty food, low physical activity, extra weight, family history]
+    causes_low: []
+    doctor: General physician (a cardiologist if it is very high)
+    retest_months: 3
+    fasting_hours: 10
+    si: {from: mg/dL, to: mmol/L, factor: 0.02586}
+  - code: TG
+    group: lipid
+    display: Triglycerides
+    names: [triglycerides, triglyceride, serum triglycerides, tg]
+    aliases: [triglyceride, triglycride, triglisraid, trigliceride, ट्राइग्लिसराइड]
+    measures: A type of fat in the blood that rises with sugar, refined carbs and alcohol.
+    causes_high: [sweets and refined flour, alcohol, extra weight, high sugar levels, not fasting before the test]
+    causes_low: [very low-fat diet, overactive thyroid]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: 10
+    si: {from: mg/dL, to: mmol/L, factor: 0.01129}
+  - code: VLDL
+    group: lipid
+    display: VLDL Cholesterol
+    names: [vldl cholesterol, vldl, very low density lipoprotein]
+    aliases: [vldl colesterol]
+    measures: A carrier of triglycerides in the blood; it usually moves with triglycerides.
+    causes_high: [high triglycerides, sweets and refined flour, alcohol]
+    causes_low: []
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: 10
+  - code: HBA1C
+    group: diabetes
+    display: HbA1c
+    names: [hba1c, glycated hemoglobin, glycosylated hemoglobin, hb a1c, glycated haemoglobin]
+    aliases: [a1c, hba1c test, 3 month sugar, teen mahine ki sugar, average sugar, एचबीए1सी]
+    measures: Your average blood sugar over the last 2-3 months.
+    causes_high: [high sugar intake, low physical activity, extra weight, diabetes]
+    causes_low: [recent blood loss, some types of anaemia]
+    doctor: General physician (or a diabetologist / endocrinologist)
+    retest_months: 3
+    fasting_hours: null
+  - code: GLU_F
+    group: diabetes
+    display: Fasting Glucose
+    names: [glucose fasting, fasting glucose, fasting blood sugar, fbs, glucose f, plasma glucose fasting, blood sugar fasting]
+    aliases: [fasting sugar, khali pet sugar, subah ki sugar, फास्टिंग शुगर]
+    measures: Your blood sugar after 8-10 hours without food.
+    causes_high: [diabetes or pre-diabetes, eating before the test, stress or illness]
+    causes_low: [long fasting, some medicines]
+    doctor: General physician (or a diabetologist)
+    retest_months: 3
+    fasting_hours: 8
+    si: {from: mg/dL, to: mmol/L, factor: 0.0555}
+  - code: GLU_PP
+    group: diabetes
+    display: Post-meal Glucose
+    names: [glucose pp, post prandial glucose, ppbs, glucose post prandial, blood sugar pp]
+    aliases: [khane ke baad sugar, pp sugar]
+    measures: Your blood sugar 2 hours after a meal.
+    causes_high: [diabetes or pre-diabetes, a very sugary meal]
+    causes_low: [some medicines]
+    doctor: General physician (or a diabetologist)
+    retest_months: 3
+    fasting_hours: null
+    si: {from: mg/dL, to: mmol/L, factor: 0.0555}
+  - code: GLU_R
+    group: diabetes
+    display: Random Glucose
+    names: [glucose random, random blood sugar, rbs]
+    aliases: [random sugar]
+    measures: Your blood sugar at any time of the day.
+    causes_high: [diabetes, a recent meal, stress or illness]
+    causes_low: [long gap after eating]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+    si: {from: mg/dL, to: mmol/L, factor: 0.0555}
+  - code: TSH
+    group: thyroid
+    display: TSH
+    names: [tsh, tsh ultrasensitive, thyroid stimulating hormone, tsh 3rd generation, ultrasensitive tsh]
+    aliases: [tsh level, टीएसएच]
+    measures: A signal from the brain telling the thyroid gland how hard to work. High TSH often means a slow thyroid.
+    causes_high: [underactive (slow) thyroid, recovering from illness, some medicines]
+    causes_low: [overactive thyroid, too high a dose of thyroid medicine]
+    doctor: General physician or endocrinologist
+    retest_months: 2
+    fasting_hours: null
+  - code: T3
+    group: thyroid
+    display: T3
+    names: [t3, total t3, triiodothyronine, t3 total]
+    aliases: []
+    measures: One of the thyroid hormones that control the body's energy use.
+    causes_high: [overactive thyroid]
+    causes_low: [underactive thyroid, recent illness]
+    doctor: General physician or endocrinologist
+    retest_months: 2
+    fasting_hours: null
+  - code: FT3
+    group: thyroid
+    display: Free T3
+    names: [free t3, ft3, free triiodothyronine, t3 free, free triiodothyronine t3 free]
+    aliases: []
+    measures: The active, free form of the T3 thyroid hormone.
+    causes_high: [overactive thyroid]
+    causes_low: [underactive thyroid, recent illness]
+    doctor: General physician or endocrinologist
+    retest_months: 2
+    fasting_hours: null
+  - code: T4
+    group: thyroid
+    display: T4
+    names: [t4, total t4, thyroxine, t4 total]
+    aliases: []
+    measures: The main hormone made by the thyroid gland.
+    causes_high: [overactive thyroid]
+    causes_low: [underactive thyroid]
+    doctor: General physician or endocrinologist
+    retest_months: 2
+    fasting_hours: null
+  - code: FT4
+    group: thyroid
+    display: Free T4
+    names: [free t4, ft4, free thyroxine, t4 free, free thyroxine t4 free]
+    aliases: []
+    measures: The active, free form of the T4 thyroid hormone.
+    causes_high: [overactive thyroid]
+    causes_low: [underactive thyroid]
+    doctor: General physician or endocrinologist
+    retest_months: 2
+    fasting_hours: null
+  - code: HB
+    group: blood
+    display: Hemoglobin
+    names: [hemoglobin, haemoglobin, hb, hgb]
+    aliases: [himoglobin, hemoglobine, hemoglobn, khoon, khoon ki kami, blood kam, khoon kam, hemoglobin level, हीमोग्लोबिन, खून, खून की कमी]
+    measures: The protein in red blood cells that carries oxygen around the body.
+    causes_high: [dehydration, smoking, living at high altitude]
+    causes_low: [iron deficiency, vitamin B12 or folate deficiency, blood loss, heavy periods]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: RBC
+    group: blood
+    display: RBC Count
+    names: [total rbc count, rbc count, rbc, red blood cell count, red blood cells]
+    aliases: [red cells, lal kan]
+    measures: The number of red blood cells, which carry oxygen.
+    causes_high: [dehydration, smoking]
+    causes_low: [anaemia, blood loss]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: WBC
+    group: blood
+    display: WBC Count
+    names: [total wbc count, wbc count, wbc, total leucocyte count, tlc, white blood cell count, total leukocyte count]
+    aliases: [white cells, safed kan, infection cells]
+    measures: White blood cells, which fight infection.
+    causes_high: [infection, inflammation, stress]
+    causes_low: [some viral infections, some medicines]
+    doctor: General physician
+    retest_months: 1
+    fasting_hours: null
+  - code: PLT
+    group: blood
+    display: Platelet Count
+    names: [platelet count, platelets, plt]
+    aliases: [platelet, platlet, plates, पलेटलेट्स, प्लेटलेट]
+    measures: Platelets help your blood clot when you get a cut.
+    causes_high: [inflammation, iron deficiency, recovery after infection]
+    causes_low: [viral fever such as dengue, some medicines]
+    doctor: General physician
+    retest_months: 1
+    fasting_hours: null
+  - code: PCV
+    group: blood
+    display: PCV (Hematocrit)
+    names: [packed cell volume, pcv, hematocrit, haematocrit, hct, packed cell volume pcv]
+    aliases: []
+    measures: The share of your blood made up of red cells.
+    causes_high: [dehydration, smoking]
+    causes_low: [anaemia, blood loss]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: MCV
+    group: blood
+    display: MCV
+    names: [mcv, mean corpuscular volume]
+    aliases: []
+    measures: The average size of your red blood cells.
+    causes_high: [vitamin B12 or folate deficiency, alcohol]
+    causes_low: [iron deficiency, thalassemia trait]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: ESR
+    group: inflammation
+    display: ESR
+    names: [esr, erythrocyte sedimentation rate]
+    aliases: []
+    measures: A general sign of inflammation in the body.
+    causes_high: [infection, inflammation, anaemia, older age]
+    causes_low: []
+    doctor: General physician
+    retest_months: 1
+    fasting_hours: null
+  - code: CRP
+    group: inflammation
+    display: CRP
+    names: [crp, c reactive protein, hs crp, crp quantitative]
+    aliases: []
+    measures: A protein that rises when there is inflammation or infection.
+    causes_high: [infection, inflammation, injury]
+    causes_low: []
+    doctor: General physician
+    retest_months: 1
+    fasting_hours: null
+  - code: ALT
+    group: liver
+    display: SGPT (ALT)
+    names: [alt sgpt, sgpt, alt, alanine aminotransferase, sgpt alt]
+    aliases: [sgpt level, एसजीपीटी]
+    measures: A liver enzyme; it rises when liver cells are stressed.
+    causes_high: [fatty liver, alcohol, some medicines, viral hepatitis]
+    causes_low: []
+    doctor: General physician or gastroenterologist
+    retest_months: 2
+    fasting_hours: null
+  - code: AST
+    group: liver
+    display: SGOT (AST)
+    names: [ast sgot, sgot, ast, aspartate aminotransferase, sgot ast]
+    aliases: [sgot level, एसजीओटी]
+    measures: An enzyme found in the liver and muscles.
+    causes_high: [fatty liver, alcohol, heavy exercise, some medicines]
+    causes_low: []
+    doctor: General physician or gastroenterologist
+    retest_months: 2
+    fasting_hours: null
+  - code: ALP
+    group: liver
+    display: Alkaline Phosphatase
+    names: [alkaline phosphatase, alp]
+    aliases: [alkaline phosphate]
+    measures: An enzyme from the liver and bones.
+    causes_high: [bile flow problems, bone growth or bone conditions]
+    causes_low: [poor nutrition]
+    doctor: General physician
+    retest_months: 2
+    fasting_hours: null
+  - code: GGT
+    group: liver
+    display: GGT
+    names: [ggt, ggtp, gamma glutamyl transferase, gamma gt]
+    aliases: []
+    measures: A liver enzyme sensitive to alcohol and bile flow.
+    causes_high: [alcohol, fatty liver, some medicines]
+    causes_low: []
+    doctor: General physician or gastroenterologist
+    retest_months: 2
+    fasting_hours: null
+  - code: BILI_T
+    group: liver
+    display: Total Bilirubin
+    names: [bilirubin total, total bilirubin, bilirubin, serum bilirubin]
+    aliases: [jaundice test, piliya, peeliya, पीलिया, बिलीरुबिन]
+    measures: A yellow pigment cleared by the liver; high levels cause jaundice.
+    causes_high: [liver conditions, Gilbert syndrome, breakdown of red cells]
+    causes_low: []
+    doctor: General physician or gastroenterologist
+    retest_months: 1
+    fasting_hours: null
+  - code: ALB
+    group: liver
+    display: Albumin
+    names: [albumin, serum albumin]
+    aliases: []
+    measures: The main protein made by the liver.
+    causes_high: [dehydration]
+    causes_low: [low protein diet, liver or kidney conditions]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: CREAT
+    group: kidney
+    display: Creatinine
+    names: [creatinine, serum creatinine, creatinine serum]
+    aliases: [creatnine, creatinin, kreatinin, क्रिएटिनिन]
+    measures: A waste product cleared by the kidneys; it shows how well they filter.
+    causes_high: [reduced kidney function, dehydration, high meat intake, heavy exercise]
+    causes_low: [low muscle mass]
+    doctor: General physician or nephrologist
+    retest_months: 3
+    fasting_hours: null
+  - code: UREA
+    group: kidney
+    display: Urea
+    names: [urea, blood urea, serum urea]
+    aliases: []
+    measures: A waste product from protein, removed by the kidneys.
+    causes_high: [dehydration, high protein intake, reduced kidney function]
+    causes_low: [low protein diet]
+    doctor: General physician or nephrologist
+    retest_months: 3
+    fasting_hours: null
+  - code: BUN
+    group: kidney
+    display: BUN
+    names: [bun, blood urea nitrogen]
+    aliases: []
+    measures: The nitrogen part of urea, a kidney waste product.
+    causes_high: [dehydration, high protein intake, reduced kidney function]
+    causes_low: [low protein diet]
+    doctor: General physician or nephrologist
+    retest_months: 3
+    fasting_hours: null
+  - code: URIC
+    group: kidney
+    display: Uric Acid
+    names: [uric acid, serum uric acid]
+    aliases: [uric, yuric acid, यूरिक एसिड]
+    measures: A waste product; high levels can cause gout (joint pain).
+    causes_high: [red meat, seafood, alcohol, sugary drinks, dehydration]
+    causes_low: []
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+    si: {from: mg/dL, to: umol/L, factor: 59.48}
+  - code: EGFR
+    group: kidney
+    display: eGFR
+    names: [egfr, gfr estimated, estimated gfr, gfr]
+    aliases: [kidney filter rate]
+    measures: An estimate of how well your kidneys filter blood.
+    causes_high: []
+    causes_low: [reduced kidney function, dehydration]
+    doctor: General physician or nephrologist
+    retest_months: 3
+    fasting_hours: null
+  - code: NA
+    group: electrolytes
+    display: Sodium
+    names: [sodium, na, serum sodium, sodium na]
+    aliases: [sodium level, सोडियम]
+    measures: A body salt that keeps fluid balance and nerves working.
+    causes_high: [dehydration, too little water]
+    causes_low: [vomiting or loose motions, drinking a lot of water, some medicines]
+    doctor: General physician
+    retest_months: 1
+    fasting_hours: null
+  - code: K
+    group: electrolytes
+    display: Potassium
+    names: [potassium, k, serum potassium, potassium k]
+    aliases: [potasium, पोटैशियम]
+    measures: A body salt important for the heart and muscles.
+    causes_high: [kidney problems, some medicines, a damaged blood sample]
+    causes_low: [vomiting or loose motions, some medicines]
+    doctor: General physician
+    retest_months: 1
+    fasting_hours: null
+  - code: CL
+    group: electrolytes
+    display: Chloride
+    names: [chloride, cl, serum chloride, chloride cl]
+    aliases: [cloride]
+    measures: A body salt that works with sodium to balance fluids.
+    causes_high: [dehydration]
+    causes_low: [vomiting]
+    doctor: General physician
+    retest_months: 1
+    fasting_hours: null
+  - code: CA
+    group: electrolytes
+    display: Calcium
+    names: [calcium, serum calcium, total calcium]
+    aliases: [kalsiyam, कैल्शियम]
+    measures: A mineral for bones, teeth, muscles and nerves.
+    causes_high: [overactive parathyroid, too many supplements]
+    causes_low: [low vitamin D, low albumin, low intake]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: VITD
+    group: vitamins
+    display: Vitamin D
+    names: [vitamin d 25 hydroxy, vitamin d, 25 oh vitamin d, vitamin d total, 25 hydroxy vitamin d, vitamin d3]
+    aliases: [vit d, vitamin d level, vitamind, vitmin d, d vitamin, धूप वाला विटामिन, विटामिन डी, विटामिन d]
+    measures: The "sunshine vitamin" that keeps bones and immunity strong.
+    causes_high: [too many supplements]
+    causes_low: [little sunlight, low intake, darker skin, staying indoors]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: B12
+    group: vitamins
+    display: Vitamin B12
+    names: [vitamin b12, b12, cobalamin, vitamin b 12]
+    aliases: [vit b12, b 12, vitamin b12 level, विटामिन बी12]
+    measures: A vitamin needed for nerves and making red blood cells.
+    causes_high: [supplements]
+    causes_low: [vegetarian diet, some medicines like metformin, poor absorption]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: IRON
+    group: iron
+    display: Serum Iron
+    names: [iron, serum iron]
+    aliases: [aayran]
+    measures: The amount of iron in your blood right now.
+    causes_high: [supplements, iron overload]
+    causes_low: [low iron intake, blood loss, heavy periods]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null
+  - code: FERRITIN
+    group: iron
+    display: Ferritin
+    names: [ferritin, serum ferritin]
+    aliases: [feritin]
+    measures: Your body's stored iron.
+    causes_high: [inflammation, iron overload, liver conditions]
+    causes_low: [iron deficiency]
+    doctor: General physician
+    retest_months: 3
+    fasting_hours: null

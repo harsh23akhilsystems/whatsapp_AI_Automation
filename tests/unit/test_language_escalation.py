@@ -89,5 +89,5 @@ async def test_wrong_language_reply_is_regenerated_once(fake_llm):
         {"reply": "Aapka hemoglobin thoda kam hai, ghabraiye mat.", "handoff": False, "language": "hinglish",
          "used_tests": [], "can_answer": True, "answer_source": "patient_report", "escalation_reason": "none"}])
     fake_llm.responder = lambda m, p: next(replies)
-    ans = await answer_message(PH, "mera hemoglobin kaisa hai")
+    ans = await answer_message(PH, "mera hemoglobin kyun kam hai")
     assert "thoda kam" in ans.reply and "language_mismatch:hinglish" in ans.events

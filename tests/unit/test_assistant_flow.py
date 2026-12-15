@@ -233,9 +233,12 @@ async def test_test_not_in_report_and_off_topic(fake_llm):
 
 async def test_code_built_intents_need_no_llm(fake_llm):
     seed_report(PH)
-    for text, intent in (("what is this", "summary"), ("out of range tests", "out_of_range"),
-                         ("list all the test", "list_tests"), ("hi", "greeting"), ("thanks", "thanks"),
-                         ("home collection timings?", "lab_services")):
+    for text, intent in (("what is this", "report_overview"), ("out of range tests", "out_of_range_list"),
+                         ("list all the test", "list_tests"), ("hi", "greeting_thanks"), ("thanks", "greeting_thanks"),
+                         ("home collection timings?", "lab_services"), ("mera hemoglobin kitna hai", "get_value"),
+                         ("is my hemoglobin normal", "is_normal"), ("hemoglobin ki normal range", "reference_range"),
+                         ("kaunsi dawai lu", "medicine_question"), ("kis doctor ko dikhau", "which_doctor"),
+                         ("diet tips", "diet_lifestyle"), ("compare with last report", "trend")):
         ans = await answer_message(PH, text)
         assert ans.intent == intent, text
     assert not fake_llm.calls

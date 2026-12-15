@@ -184,7 +184,7 @@ async def test_18_page_report_end_to_end_upload_background_and_chat(client, fake
     assert rep["extraction"]["status"] == "completed" and rep["extraction"]["processed_pages"] == 18
     assert len(rep["structured"]["tests"]) == 18 and rep["parse_status"] == "ok"
 
-    ans = await answer_message(A, "What is my TSH?")
+    ans = await answer_message(A, "What does my TSH mean?")
     assert "13.4" in ans.reply and "page" not in ans.reply.lower()  # value card by code; page words removed
     system, user = answers[-1][0]["content"], answers[-1][-1]["content"]
     assert '"test": "Uric Acid", "value": "6.1"' in system and '"page"' not in system  # all values, no pages
@@ -411,7 +411,7 @@ async def test_each_patient_gets_only_their_own_report(client, fake_llm, ai_on):
     seen = []
     fake_llm.responder = lambda m, p: seen.append(m) or {"reply": "Your TSH is in the report.", "handoff": False,
                                                          "language": "en", "used_tests": [], "needs_doctor": False}
-    await answer_message(B, "What is my TSH?")
+    await answer_message(B, "What does my TSH mean?")
     prompt = json.dumps(seen[-1])
     assert "1.95" in prompt and "13.4" not in prompt
 

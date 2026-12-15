@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -27,6 +28,8 @@ from app.ai import postprocess as P
 from app.ai import replies as R
 from app.ai import router as RT
 from app.ai import schemas
+from app.composer.formatter import merge
+from app.domain.models import TurnContext
 from app.reports import catalog as C
 from app.ai.llm import LLMError, get_llm
 from app.config import BASE_DIR, settings
@@ -290,169 +293,87 @@ def bot_paused(phone: str) -> bool:
 
 async def answer_message(phone: str, text: str, *, inbound_id: int | None = None,
                          interactive_id: str = "") -> Answer:
-    """Produce the reply for one inbound message. `inbound_id` excludes the current message from history."""
+    """One reply for one inbound turn: safety first, report state, then understand -> handlers -> compose."""
     text = (text or "").strip()[:2000]
-    recent = memory.user_texts(phone, settings.history_turns)  # newest first, may include this message
+    reports, recent = await asyncio.gather(asyncio.to_thread(load_reports, phone),
+                                           asyncio.to_thread(memory.user_texts, phone, settings.history_turns))
     earlier = recent[1:] if recent and recent[0].strip() == text else recent
     lang = G.resolve_language(text, earlier)  # from the LATEST message; "ok"/"👍" keep the current language
-    cmd = text.lower().strip(" .!?")
+    early = await _before_report(phone, text, interactive_id, lang, reports)
+    if early is not None:
+        return early
+    ctx = await _context(phone, text, interactive_id, lang, inbound_id, reports, recent)
+    from app.handlers.registry import get
+    from app.understanding.understanding_service import get_service
+    und = await get_service().understand(ctx)
+    replies = await asyncio.gather(*(get(q.intent).handle(ctx, q) for q in und.questions))
+    await asyncio.to_thread(_save_focus, phone, und, list(replies), ctx)
+    return _to_answer(phone, ctx, merge(list(replies)))
 
+
+async def _before_report(phone: str, text: str, iid: str, lang: str, reports: list[dict]) -> Answer | None:
+    """Answers that never depend on the report or the AI: help, emergency, no report, report state."""
+    cmd = text.lower().strip(" .!?")
     if cmd in ("help", "menu"):
         return _finalize(phone, Answer(msg_help(), language="en", events=["cmd:help"]))
-
-    # ---- deterministic safety + human paths (never depend on the LLM)
-    first = RT.route(text, interactive_id)
-    if first.intent == "emergency":
+    if G.is_emergency(text):
         await alerts.alert("emergency", phone, reason="emergency words in a message")
         return _finalize(phone, Answer(msg_emergency(lang), language=lang, events=["emergency"], intent="emergency"))
-    if first.intent == "talk_to_human":
+    if iid == "talk_lab" or G.wants_human(text):
         already = handoff_open(phone)
         await alerts.alert("human", phone, reason="patient asked for the lab team")
         return _finalize(phone, Answer(msg_handoff(lang, already), handoff=True, language=lang,
                                        events=["handoff_request"], intent="talk_to_human"))
-
-    reports = load_reports(phone)
     if not reports:
         return _finalize(phone, Answer(msg_no_report(lang), language=lang, events=["no_report"]))
-    latest, older = reports[0], reports[1:]
-
     from app import flow  # late import (flow -> conversation -> answer)
+    latest = reports[0]
     state = flow.report_state(latest)
     if state == "processing":
-        first_wait = flow.remember_waiting_question(phone, latest["report_id"], text, interactive_id)
-        if not first_wait:
+        first = await asyncio.to_thread(flow.remember_waiting_question, phone, latest["report_id"], text, iid)
+        if not first:
             return Answer("", language=lang, events=["report_processing:queued"], silent=True)
         return _finalize(phone, _from_out(R.wait_message(lang), lang, "report_processing"))
     if state == "needs_review":
         return _finalize(phone, _from_out(R.needs_review_message(latest, lang), lang, "needs_review"))
-
-    tests = C.enrich(latest, older)
     if cmd in ("old reports", "old report", "previous reports", "my reports"):
         return _finalize(phone, Answer(_old_reports_list(lang, reports), language=lang, events=["cmd:old_reports"]))
-    route = RT.route(text, interactive_id, tests)
-    if cmd == "summary":
-        route = RT.Route("summary")
-    if route.intent == "get_report":
-        from app.whatsapp.client import pdf_already_sent
-        if pdf_already_sent(phone, latest["report_id"]):
-            msg = _t(lang, "Your report is already in this chat above 👆", "आपकी रिपोर्ट इसी चैट में ऊपर है 👆",
-                     "Aapki report isi chat mein upar hai 👆")
-            return _finalize(phone, Answer(msg, language=lang, events=["intent:get_report"], intent="get_report",
-                                           buttons=[R.btn(lang, "summary"), R.btn(lang, "talk_lab")]))
-        return Answer("", language=lang, events=["intent:get_report"], send_pdf=latest["report_id"],
-                      intent="get_report")
-    builders = {"summary": lambda: R.overview(latest, tests, lang),
-                "out_of_range": lambda: R.out_of_range(tests, lang),
-                "list_tests": lambda: R.all_tests_list(tests, lang),
-                "category": lambda: R.category_tests(route.arg, tests, lang),
-                "lab_services": lambda: R.lab_services(lang),
-                "greeting": lambda: R.greeting(latest, lang), "thanks": lambda: R.thanks(lang)}
-    if route.intent in builders:
-        return _finalize(phone, _from_out(builders[route.intent](), lang, route.intent))
+    return None
 
-    # ---- LLM: explain a named test, or a free question, over the structured values only
-    focus: list[dict] = []
-    if route.intent == "explain_test":
-        focus = ([t for t in tests if t["test"] == route.arg] if route.arg else []) or C.resolve_tests(text, tests)
-        focus = focus[:3]
-    question = text if not route.arg else f"Explain my {route.arg} result."
-    reply_lang = LANG_NAMES[lang]
+
+async def _context(phone: str, text: str, iid: str, lang: str, inbound_id: int | None, reports: list[dict],
+                   recent: list[str]) -> TurnContext:
+    from app.reports.report_repository import MongoReportRepository
+    latest, older = reports[0], reports[1:]
+    tests, focus = await asyncio.gather(asyncio.to_thread(MongoReportRepository().assessed, latest, older),
+                                        asyncio.to_thread(_load_focus, phone))
     script = other_script(text)
-    if script:
-        reply_lang, lang_tag = f"{script} (same script as the patient)", "other"
-    else:
-        lang_tag = lang
+    return TurnContext(phone, text, iid, lang, script, inbound_id, latest, older, tests, recent, focus)
 
-    system = load_system_prompt(latest, older, tests)
-    hist = memory.history(phone, settings.history_turns, before_id=inbound_id)
-    user_turn = _wrap_user(question)
-    if focus:
-        user_turn += ("\nTEST CARDS ARE SHOWN ABOVE YOUR REPLY for: " + ", ".join(t["test"] for t in focus)
-                      + ". Do not repeat their numbers.")
-    user_turn += f"\nREPLY LANGUAGE: {reply_lang}"
-    messages = [{"role": "system", "content": system}, *hist, {"role": "user", "content": user_turn}]
-    allowed = allowed_numbers(reports, recent + [text]) | G.numbers_in(_report_json(latest, tests))
-    report_text_all = "\n".join(r["raw_text"] for r in reports)
-    cards = "\n\n".join(R.test_card(t, lang) for t in focus)
-    critical = [t for t in (focus or tests) if t["severity"] == "critical"]
 
-    events: list[str] = [f"intent:{route.intent}"]
-    for attempt in range(2):  # first answer + at most one regeneration
-        try:
-            data = await get_llm().chat_json(messages, purpose="answer", phone=phone, schema=schemas.ANSWER,
-                                            cache=True, max_tokens=settings.answer_max_tokens,
-                                            timeout=settings.answer_timeout_s)
-        except LLMError as e:
-            log.warning("LLM failed for %s: %s", mask_phone(phone), e)
-            fb = grounded_fallback(question, tests, lang)
-            if fb:
-                return _finalize(phone, Answer(fb, language=lang, events=events + ["llm_error", "fallback_grounded"],
-                                               buttons=[R.btn(lang, "summary"), R.btn(lang, "talk_lab")]))
-            return _finalize(phone, Answer(msg_try_again(lang), language=lang, events=events + ["llm_error"]))
+def _load_focus(phone: str) -> dict:
+    p = db.col("patients").find_one({"_id": phone}, {"focus": 1}) or {}
+    return p.get("focus") or {}
 
-        ma = E.parse_model_answer(data)
-        if not ma.reply:
-            events.append("empty_reply")
-            continue
 
-        med = G.medicine_violation(ma.reply, report_text_all)
-        if med is None and G.MED_TOPIC_RE.search(question + " " + ma.reply):
-            if await _llm_medicine_selfcheck(ma.reply, phone):
-                med = "llm self-check"
-        if med:
-            events.append(f"medicine_blocked:{med}")
-            return _finalize(phone, Answer(msg_medicine_refusal(lang), ma.handoff, lang, ma.used_tests, events,
-                                           escalation="doctor", escalation_reason="medication"))
+def _save_focus(phone: str, und, replies: list, ctx: TurnContext) -> None:  # noqa: ANN001
+    used = [t for r in replies for t in r.used_tests if ctx.test(t)]
+    q = und.questions[-1]
+    focus = {"tests": list(dict.fromkeys(used or q.tests))[:4] or ctx.focus.get("tests", []),
+             "intent": q.intent if q.intent not in ("clarify", "greeting_thanks", "off_topic") else
+             ctx.focus.get("intent", ""), "group": q.group, "pending_intent": ctx.extra.get("pending_intent", "")}
+    db.col("patients").update_one({"_id": phone}, {"$set": {"focus": focus}})
 
-        if not script and not G.reply_language_ok(ma.reply, lang) and attempt == 0:
-            events.append(f"language_mismatch:{lang}")
-            messages = messages + [
-                {"role": "assistant", "content": json.dumps(data, ensure_ascii=False)},
-                {"role": "user", "content": (
-                    f"SYSTEM CHECK: the patient's latest message is in {reply_lang}, but your reply is not. "
-                    f"Rewrite the same answer in {reply_lang} only (keep test names, numbers and units as "
-                    "written). Same JSON format.")},
-            ]
-            continue
 
-        bad = G.ungrounded_numbers(ma.reply, allowed)
-        if bad:
-            events.append(f"ungrounded_numbers:{','.join(bad)}")
-            messages = messages + [
-                {"role": "assistant", "content": json.dumps(data, ensure_ascii=False)},
-                {"role": "user", "content": (
-                    f"SYSTEM CHECK: your reply contained numbers that are NOT in the report: {', '.join(bad)}. "
-                    "Rewrite the reply using only values exactly as written in the report. Do not calculate "
-                    "new numbers. Same JSON format.")},
-            ]
-            continue
-
-        d = E.decide(question, ma, latest)
-        if d.note:
-            events.append(d.note)
-        events.append(f"source:{ma.answer_source}")
-        reply = P.clean(ma.reply, lang if not script else "other")
-        if critical and not re.search(r"today|aaj|आज", reply, re.I):
-            reply += "\n\n" + _t(lang, "Please speak to a doctor today about this result.",
-                                 "कृपया इस रिज़ल्ट के बारे में आज ही डॉक्टर से बात करें।",
-                                 "Is result ke baare mein aaj hi doctor se baat kar lijiye.")
-            events.append("critical_nudge")
-        if critical:
-            await alerts.alert("critical_value", phone, report_id=latest["report_id"], reason="patient asked about it")
-        if cards:
-            reply = f"{cards}\n\n{reply}"
-        buttons: list = []
-        if ma.answer_source == "none" or (route.intent == "llm" and not ma.used_tests):
-            buttons = [R.btn(lang, "summary"), R.btn(lang, "out_of_range"), R.btn(lang, "talk_lab")]
-        elif focus:
-            buttons = [R.btn(lang, "out_of_range"), R.btn(lang, "all_tests"), R.btn(lang, "talk_lab")]
-        ans = Answer(reply, ma.handoff, lang if not script else lang_tag, ma.used_tests, events,
-                     escalation=d.kind, escalation_reason=d.reason, buttons=buttons, intent=route.intent)
-        return _finalize(phone, ans, report_id=latest["report_id"])
-
-    events.append("fallback_grounded")
-    fb = grounded_fallback(question, tests, lang)
-    if not fb:
-        return _finalize(phone, _from_out(R.needs_review_message(latest, lang), lang, "needs_review"))
-    return _finalize(phone, Answer((cards + "\n\n" if cards else "") + fb, False, lang, [], events,
-                                   buttons=[R.btn(lang, "summary"), R.btn(lang, "talk_lab")]))
+def _to_answer(phone: str, ctx: TurnContext, r) -> Answer:  # noqa: ANN001
+    lang = "other" if ctx.script_name else ctx.lang
+    ans = Answer(r.text, r.handoff, lang, r.used_tests, r.events, escalation=r.escalation,
+                 escalation_reason=r.escalation_reason, buttons=r.buttons, list_button=r.list_button,
+                 sections=r.sections, send_pdf=r.send_pdf, silent=r.silent, intent=r.intent)
+    if r.send_pdf and not r.text:
+        return ans
+    if not r.text.strip():
+        out = R.fallback(ctx.lang)
+        ans.reply, ans.buttons = out.text, out.buttons
+        ans.events.append("empty_reply_fallback")
+    return _finalize(phone, ans, report_id=ctx.report["report_id"] if r.from_llm else None)

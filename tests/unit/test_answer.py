@@ -21,7 +21,7 @@ async def test_no_report():
 async def test_grounded_answer_and_disclaimer_once_per_report(fake_llm):
     seed_report(A)
     fake_llm.responder = lambda m, p: reply("Hemoglobin carries oxygen; yours is a little low.")
-    a1 = await answer_message(A, "What is my hemoglobin?")
+    a1 = await answer_message(A, "What does my hemoglobin mean?")
     assert a1.reply.startswith("*Hemoglobin* 🟡") and "Your value: *11.2 g/dL*" in a1.reply  # card by code
     assert a1.reply.endswith(DISCLAIMER) and a1.disclaimer_report
     memory.save_message(A, "out", a1.reply, meta={"disclaimer": True, "disclaimer_report": a1.disclaimer_report})
@@ -33,7 +33,10 @@ async def test_hallucinated_number_regenerates_once(fake_llm):
     seed_report(A)
     outs = iter([reply("Your vitamin D is 22.5 ng/mL."), reply("Vitamin D is not part of your report.")])
     fake_llm.responder = lambda m, p: next(outs)
-    ans = await answer_message(A, "What is my vitamin D?")
+    ans = await answer_message(A, "What is my vitamin D?")  # not in this report: said by code, no AI
+    assert "not part of this report" in ans.reply and not fake_llm.calls
+    outs = iter([reply("Your vitamin D is 22.5 ng/mL."), reply("Vitamin D is not part of your report.")])
+    ans = await answer_message(A, "Could my tiredness come from my vitamin levels?")
     assert "not part of your report" in ans.reply
     assert any(e.startswith("ungrounded_numbers:22.5") for e in ans.events)
     assert "SYSTEM CHECK" in fake_llm.calls[-1]["messages"][-1]["content"]
@@ -42,7 +45,7 @@ async def test_hallucinated_number_regenerates_once(fake_llm):
 async def test_persistent_hallucination_uses_grounded_fallback(fake_llm):
     seed_report(A)
     fake_llm.responder = lambda m, p: reply("Your hemoglobin is 15.9 g/dL.")
-    ans = await answer_message(A, "What is my hemoglobin?")
+    ans = await answer_message(A, "Could my tiredness come from my blood results?")
     assert "fallback_grounded" in ans.events
     assert "11.2" in ans.reply and "15.9" not in ans.reply
 
@@ -70,7 +73,9 @@ async def test_medicine_llm_selfcheck(fake_llm):
             return {"recommends_medicine": True}
         return reply("A cholesterol-lowering pill from the chemist usually helps.")
     fake_llm.responder = resp
-    ans = await answer_message(A, "Which medicine should I take?")
+    ans = await answer_message(A, "Which medicine should I take?")  # refused by code, no AI
+    assert "can't suggest any medicine" in ans.reply and not fake_llm.calls
+    ans = await answer_message(A, "How can I bring this down quickly?")
     assert "medicine_blocked:llm self-check" in ans.events
 
 
@@ -83,7 +88,7 @@ async def test_emergency_short_circuits_llm(fake_llm):
 async def test_llm_error_friendly(fake_llm):
     seed_report(A)
     fake_llm.responder = lambda m, p: LLMError("timeout")
-    ans = await answer_message(A, "Is my report ok?")
+    ans = await answer_message(A, "Could my tiredness come from these results?")
     assert "llm_error" in ans.events and "11.2" in ans.reply  # real values instead of "try again"
     fake_llm.responder = lambda m, p: LLMError("timeout")
     ans = await answer_message("919900000019", "hello?")  # nothing to fall back on
@@ -128,7 +133,9 @@ async def test_commands(fake_llm):
 async def test_latest_report_is_default_older_for_comparison(fake_llm):
     seed_report(A, "full_checkup_old.pdf", report_id="OLD", report_date="2026-10-12")
     seed_report(A, "full_checkup_new.pdf", report_id="NEW", report_date="2026-12-11")
-    await answer_message(A, "compare with my last report")
+    ans = await answer_message(A, "compare with my last report")  # built by code from both reports
+    assert "→" in ans.reply and "12 Oct" in ans.reply
+    await answer_message(A, "Could my tiredness come from these results?")
     system = fake_llm.calls[0]["messages"][0]["content"]
     assert "date: 2026-12-11" in system and "OLDER REPORTS" in system and "2026-10-12" in system
 
@@ -180,6 +187,6 @@ async def test_hindi_question_gets_hindi_answer(fake_llm):
     outs = iter([reply("HbA1c ek blood test hai jo average sugar dikhata hai."),
                  reply("HbA1c एक जांच है जो पिछले 2-3 महीनों की औसत शुगर दिखाती है।", language="hi")])
     fake_llm.responder = lambda m, p: next(outs)
-    ans = await answer_message(A, "HbA1c का मतलब क्या होता है?")
+    ans = await answer_message(A, "हीमोग्लोबिन का मतलब क्या होता है?")
     assert "language_mismatch:hi" in ans.events and "जांच" in ans.reply
     assert "Devanagari" in fake_llm.calls[-1]["messages"][-1]["content"]

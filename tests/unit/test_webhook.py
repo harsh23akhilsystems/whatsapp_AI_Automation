@@ -55,7 +55,7 @@ async def test_text_message_answered(client, fake_llm):
 
 async def test_duplicate_message_ignored(client, fake_llm):
     seed_report(P)
-    payload = inbound_message(P, "is my hemoglobin fine")
+    payload = inbound_message(P, "why is my hemoglobin low")
     await client.post("/webhook", json=payload)
     await client.post("/webhook", json=payload)  # Meta retry
     assert len(_outs(P)) == 1
