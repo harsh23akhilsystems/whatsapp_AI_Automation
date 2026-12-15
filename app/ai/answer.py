@@ -266,9 +266,23 @@ def _finalize(phone: str, ans: Answer, *, report_id: str | None = None, report: 
             parts[-1] = f"{parts[-1]}\n\n{extra}"
         else:
             parts.append(extra)
-    ans.parts = parts
-    ans.reply = "\n\n".join(parts)
+    ans.parts = _menu_fits(parts, bool(ans.buttons or ans.sections))
+    ans.reply = "\n\n".join(ans.parts)
     return ans
+
+
+INTERACTIVE_BODY_MAX = 1000  # WhatsApp: 1024 for a message with buttons or a list
+
+
+def _menu_fits(parts: list[str], interactive: bool) -> list[str]:
+    """Buttons / a list ride on the last message, whose text WhatsApp caps at 1024 characters: if it is
+    longer, its last paragraph (the "tap below" line) becomes its own message carrying the menu."""
+    if not interactive or not parts or len(parts[-1]) <= INTERACTIVE_BODY_MAX:
+        return parts
+    body, _, last = parts[-1].rpartition("\n\n")
+    if body and len(last) <= INTERACTIVE_BODY_MAX:
+        return parts[:-1] + [body, last]
+    return parts[:-1] + [parts[-1][:INTERACTIVE_BODY_MAX - 1] + "…"]
 
 
 def _old_reports_list(lang: str, reports: list[dict]) -> str:

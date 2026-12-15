@@ -5,3 +5,10 @@ __pycache__/
 tests/agents/reports/*.md
 tests/agents/reports/*.json
 .pytest_cache/
+
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

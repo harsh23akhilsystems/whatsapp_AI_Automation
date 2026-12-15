@@ -136,70 +136,114 @@ def ready_message(report: dict, tests: list[dict], lang: str) -> Out:
                          "Kuch results ke liye aaj hi apne doctor se baat kar lijiye. Hamari lab team bhi aapko call karegi.")]
     lines += ["", _t(lang, "What would you like to see?", "आप क्या देखना चाहेंगे?", "Aap kya dekhna chahenge?"),
               "", DISCLAIMER_LINE.get(lang, DISCLAIMER_LINE["en"])]
-    buttons = [btn(lang, "summary"), btn(lang, "out_of_range") if c["mild"] + c["attention"] else btn(lang, "all_tests"),
-               btn(lang, "talk_lab")]
+    buttons = [btn(lang, "summary"), btn(lang, "all_tests"), btn(lang, "talk_lab")]
     return Out("\n".join(lines), buttons)
 
 
+GROUP_NAMES = {"Diabetes": ("Sugar", "शुगर", "Sugar"), "Lipid": ("Cholesterol / fats", "कोलेस्ट्रॉल / फैट", "Cholesterol / fat"),
+               "Liver": ("Liver", "लिवर", "Liver"), "Kidney": ("Kidney", "किडनी", "Kidney"),
+               "Thyroid": ("Thyroid", "थायराइड", "Thyroid"), "Vitamins": ("Vitamins", "विटामिन", "Vitamins"),
+               "Iron": ("Iron", "आयरन", "Iron"), "Electrolytes": ("Salts (electrolytes)", "नमक / इलेक्ट्रोलाइट", "Electrolytes"),
+               "Blood count": ("Blood count", "खून की जाँच (CBC)", "Blood count (CBC)"),
+               "Urine": ("Urine", "पेशाब", "Urine"), "Hormones": ("Hormones", "हार्मोन", "Hormones"),
+               "Inflammation": ("Inflammation markers", "सूजन के मार्कर", "Inflammation markers"),
+               "Other tests": ("Other tests", "अन्य टेस्ट", "Other tests")}
+SEV_ORDER = {"critical": 0, "moderate": 1, "mild": 2, "normal": 3, "unknown": 4}
+ALL_TESTS_INLINE_MAX = 25
+
+
+def group_name(cat: str, lang: str) -> str:
+    return _t(lang, *GROUP_NAMES.get(cat, (cat, cat, cat)))
+
+
+def _facts(report: dict, tests: list[dict]) -> dict:
+    from app.reports.facts import get_facts
+    return get_facts(report, tests)
+
+
+def finding_text(f: dict, lang: str, facts: dict) -> str:
+    """One finding in the patient's language, built from the structured finding (no AI)."""
+    if lang == "en":
+        return f["text"]
+    lead = next(t for t in facts["tests"] if t["name"] == f["lead"])
+    val = f"{lead['name']} {lead['value']}{'' if lead['unit'] == '%' else ' '}{lead['unit']}".strip()
+    grp = next(g for g in facts["groups"] if g["name"] == f["group"])
+    n_all, n = len(grp["tests"]), len(f["tests"])
+    high = f["direction"] == "high"
+    if n >= 2:
+        gname = group_name(f["group"], lang)
+        if lang == "hi":
+            scope = f"सभी {n_all}" if n == n_all else f"{n_all} में से {n}"
+            return f"{gname} के {scope} टेस्ट {'ज़्यादा' if high else 'कम'} हैं ({val})"
+        scope = f"saare {n_all}" if n == n_all else f"{n_all} mein se {n}"
+        return f"{gname} ke {scope} tests {'high' if high else 'low'} hain ({val})"
+    mild = f["severity"] == "mild"
+    if lang == "hi":
+        return f"{lead['name']} {'थोड़ा ' if mild else ''}{'ज़्यादा' if high else 'कम'} है ({lead['value']} {lead['unit']})"
+    return f"{lead['name']} {'thoda ' if mild else ''}{'high' if high else 'low'} hai ({lead['value']} {lead['unit']})"
+
+
+def meaning_line(facts: dict, lang: str) -> str:
+    """One line on what the report means overall: built from the rule-based findings, never "looks fine"
+    when results are out of range."""
+    c, fs = facts["counts"], facts["findings"]
+    if not fs:
+        return _t(lang, "*What it means:* all your results with a normal range are within it 👍",
+                  "*मतलब:* आपके सभी रिज़ल्ट सामान्य सीमा में हैं 👍", "*Matlab:* aapke saare results normal range mein hain 👍")
+    main = finding_text(fs[0], lang, facts)
+    also = [finding_text(f, lang, facts) for f in fs[1:3]]
+    first = main[0].lower() + main[1:] if lang == "en" and not main[:2].isupper() else main
+    if lang == "hi":
+        line = f"*मतलब:* {c['total']} में से {c['normal']} रिज़ल्ट नॉर्मल हैं। सबसे पहले ध्यान दें: {main}।"
+        return line + (f" इसके अलावा: {'; '.join(also)}।" if also else "")
+    if lang == "hinglish":
+        line = f"*Matlab:* {c['total']} mein se {c['normal']} results normal hain. Sabse pehle dhyan dijiye: {main}."
+        return line + (f" Iske alawa: {'; '.join(also)}." if also else "")
+    line = f"*What it means:* {c['normal']} of {c['total']} results are normal. The main thing to look at: {first}."
+    return line + (f" Also: {'; '.join(also)}." if also else "")
+
+
+def _grouped_lines(tests: list[dict], lang: str, *, only_out: bool) -> list[str]:
+    """Tests grouped by section (red before yellow before green inside a group), one line each."""
+    lines: list[str] = []
+    for cat, ts in C.by_category(tests).items():
+        ts = [t for t in ts if t["severity"] in ("mild", "moderate", "critical")] if only_out else ts
+        if not ts:
+            continue
+        lines += [f"_{group_name(cat, lang)}_"] + [test_line(t, lang) for t in sorted(ts, key=lambda t: SEV_ORDER[t["severity"]])]
+        lines.append("")
+    return lines[:-1] if lines else lines
+
+
 def overview(report: dict, tests: list[dict], lang: str) -> Out:
-    """'what is this' / See summary."""
-    cats = list(C.by_category(tests))
-    named = {"Diabetes": _t(lang, "sugar (HbA1c)", "शुगर (HbA1c)", "sugar (HbA1c)"),
-             "Lipid": _t(lang, "cholesterol", "कोलेस्ट्रॉल", "cholesterol"),
-             "Liver": _t(lang, "liver", "लिवर", "liver"), "Kidney": _t(lang, "kidney", "किडनी", "kidney"),
-             "Thyroid": _t(lang, "thyroid", "थायराइड", "thyroid"),
-             "Vitamins": _t(lang, "vitamins", "विटामिन", "vitamins"), "Iron": _t(lang, "iron", "आयरन", "iron"),
-             "Electrolytes": _t(lang, "salts (electrolytes)", "नमक/इलेक्ट्रोलाइट", "electrolytes"),
-             "Blood count": _t(lang, "blood count", "खून की जाँच (CBC)", "blood count (CBC)"),
-             "Urine": _t(lang, "urine", "पेशाब", "urine"), "Hormones": _t(lang, "hormones", "हार्मोन", "hormones"),
-             "Inflammation": _t(lang, "inflammation markers", "सूजन के मार्कर", "inflammation markers")}
-    covered = [named[c] for c in cats if c in named]
+    """'See summary' / 'what is this': what the report is, ALL out-of-range results grouped (🔴 and 🟡), and
+    one line on what it means. Long summaries are split into WhatsApp-sized messages by the composer."""
+    f = _facts(report, tests)
+    c = f["counts"]
     when = nice_date(report.get("report_date"))
     lab = settings.lab_name
     head = _t(lang, f"This is your health checkup report from {lab}{', done on ' + when if when else ''} 🧪",
               f"यह {lab} से आपकी हेल्थ चेकअप रिपोर्ट है{' (' + when + ')' if when else ''} 🧪",
               f"Yeh {lab} se aapki health checkup report hai{' (' + when + ')' if when else ''} 🧪")
-    lines = [head]
-    if covered:
-        joined = ", ".join(covered[:-1]) + (_t(lang, " and ", " और ", " aur ") + covered[-1] if len(covered) > 1
-                                            else covered[0])
-        lines += ["", _t(lang, f"It covers your {joined}.", f"इसमें आपकी {joined} की जाँच है।",
-                         f"Ismein aapki {joined} ki jaanch hai.")]
-    bad = [t for t in tests if t["severity"] in ("mild", "moderate", "critical")]
-    lines.append("")
-    if not bad:
-        lines.append(_t(lang, "All your results with a normal range are within it 👍",
-                        "आपके सभी रिज़ल्ट सामान्य सीमा में हैं 👍", "Aapke saare results normal range mein hain 👍"))
+    count = _t(lang, f"{c['total']} tests: 🟢 {c['normal']} normal", f"{c['total']} टेस्ट: 🟢 {c['normal']} नॉर्मल",
+               f"{c['total']} tests: 🟢 {c['normal']} normal")
+    if c["slightly_out"]:
+        count += _t(lang, f", 🟡 {c['slightly_out']} slightly out of range", f", 🟡 {c['slightly_out']} थोड़ा बाहर",
+                    f", 🟡 {c['slightly_out']} thoda bahar")
+    if c["needs_attention"]:
+        count += _t(lang, f", 🔴 {c['needs_attention']} need attention", f", 🔴 {c['needs_attention']} पर ध्यान ज़रूरी",
+                    f", 🔴 {c['needs_attention']} par dhyan zaroori")
+    if c["no_range"]:
+        count += _t(lang, f", ⚪ {c['no_range']} without a range", f", ⚪ {c['no_range']} बिना रेंज",
+                    f", ⚪ {c['no_range']} bina range")
+    lines = [head, count + ".", "", meaning_line(f, lang)]
+    if not f["out_of_range_sorted"]:
         return Out("\n".join(lines), [btn(lang, "all_tests"), btn(lang, "talk_lab")])
-    lines.append(attention_line(tests, lang, named))
-    order = {"critical": 0, "moderate": 1, "mild": 2}
-    for t in sorted(bad, key=lambda t: order[t["severity"]])[:5]:
-        lines.append(test_line(t, lang))
-    if len(bad) > 5:
-        lines.append(_t(lang, f"…and {len(bad) - 5} more", f"…और {len(bad) - 5}", f"…aur {len(bad) - 5}"))
-    return Out("\n".join(lines), [btn(lang, "out_of_range"), btn(lang, "all_tests"), btn(lang, "talk_lab")])
-
-
-def attention_line(tests: list[dict], lang: str, named: dict[str, str]) -> str:
-    """Built from the real counts: which groups are out of range, never "look fine" when many are not."""
-    c = C.counts(tests)
-    bad = [t for t in tests if t["severity"] in ("mild", "moderate", "critical")]
-    groups: list[str] = []
-    for t in sorted(bad, key=lambda t: {"critical": 0, "moderate": 1, "mild": 2}[t["severity"]]):
-        g = named.get(t["category"], t["test"])
-        if g not in groups:
-            groups.append(g)
-    first = groups[0] if groups else ""
-    rest = len(bad) - sum(1 for t in bad if named.get(t["category"], t["test"]) == first)
-    others = _t(lang, f" and {rest} other {_plural(rest, 'result', 'results')}", f" और {rest} दूसरे रिज़ल्ट",
-                f" aur {rest} aur results") if rest else ""
-    if c["normal"] > len(bad):
-        return _t(lang, f"{c['normal']} of {c['total']} results are normal, but your {first}{others} need attention 👇",
-                  f"{c['total']} में से {c['normal']} रिज़ल्ट नॉर्मल हैं, लेकिन आपके {first}{others} पर ध्यान देना है 👇",
-                  f"{c['total']} mein se {c['normal']} results normal hain, lekin aapke {first}{others} par dhyan dena hai 👇")
-    return _t(lang, f"{len(bad)} results are outside the normal range, mainly your {first}{others} 👇",
-              f"{len(bad)} रिज़ल्ट नॉर्मल रेंज से बाहर हैं, खासकर आपके {first}{others} 👇",
-              f"{len(bad)} results normal range se bahar hain, khaaskar aapke {first}{others} 👇")
+    n = len(f["out_of_range_sorted"])
+    lines += ["", _t(lang, f"*{n} {_plural(n, 'result', 'results')} outside the normal range:*",
+                     f"*{n} रिज़ल्ट सामान्य सीमा से बाहर:*", f"*{n} results normal range se bahar:*"), ""]
+    lines += _grouped_lines(tests, lang, only_out=True)
+    return Out("\n".join(lines), [btn(lang, "all_tests"), btn(lang, "talk_lab")])
 
 
 def out_of_range(tests: list[dict], lang: str) -> Out:
@@ -209,32 +253,58 @@ def out_of_range(tests: list[dict], lang: str) -> Out:
                       "अच्छी खबर: आपका कोई भी रिज़ल्ट सामान्य सीमा से बाहर नहीं है 🟢",
                       "Achhi khabar: aapka koi bhi result normal range se bahar nahi hai 🟢"),
                    [btn(lang, "all_tests"), btn(lang, "talk_lab")])
-    order = {"critical": 0, "moderate": 1, "mild": 2}
     lines = [_t(lang, f"*{len(bad)} {_plural(len(bad), 'result is', 'results are')} outside the normal range:*",
                 f"*{len(bad)} रिज़ल्ट सामान्य सीमा से बाहर हैं:*", f"*{len(bad)} results normal range se bahar hain:*"), ""]
-    for cat, ts in C.by_category(sorted(bad, key=lambda t: order[t["severity"]])).items():
-        lines.append(f"_{cat}_")
-        lines += [test_line(t, lang) for t in ts]
-        lines.append("")
-    lines.append(_t(lang, "Type any test name to know what it means.", "किसी टेस्ट का नाम लिखें, मैं समझा दूँगा।",
-                    "Kisi bhi test ka naam likhiye, main samjha dunga."))
+    lines += _grouped_lines(tests, lang, only_out=True)
+    lines += ["", _t(lang, "Type any test name to know what it means.", "किसी टेस्ट का नाम लिखें, मैं समझा दूँगा।",
+                     "Kisi bhi test ka naam likhiye, main samjha dunga.")]
     return Out("\n".join(lines).strip(), [btn(lang, "all_tests"), btn(lang, "talk_lab")])
 
 
+def _test_rows(tests: list[dict]) -> list[dict]:
+    """List-menu rows (max 10): out-of-range tests first (worst first), then the rest."""
+    ordered = sorted(tests, key=lambda t: SEV_ORDER[t["severity"]])
+    return [{"id": f"test:{t['test'][:150]}", "title": t["test"][:24],
+             "description": f"{t['marker']} {t['value']} {t.get('unit', '')}".strip()[:72]} for t in ordered[:10]]
+
+
 def all_tests_list(tests: list[dict], lang: str) -> Out:
-    """List message: one row per category (<= 10), description = status counts."""
+    """'See all tests' in ONE step. Up to 25 tests: the full list as text, grouped by section with status
+    emojis, then a menu to open any test. Larger reports: counts per group + the out-of-range items, and a
+    menu of groups."""
+    c = C.counts(tests)
+    if len(tests) <= ALL_TESTS_INLINE_MAX:
+        lines = [_t(lang, f"*All {c['total']} tests in your report:*", f"*आपकी रिपोर्ट के सभी {c['total']} टेस्ट:*",
+                    f"*Aapki report ke saare {c['total']} tests:*"), ""]
+        lines += _grouped_lines(tests, lang, only_out=False)
+        lines += ["", _t(lang, "Tap below to see what a test means, or type any test name 👇",
+                         "किसी टेस्ट का मतलब जानने के लिए नीचे टैप करें या उसका नाम लिखें 👇",
+                         "Kisi test ka matlab jaanne ke liye neeche tap kijiye ya naam likhiye 👇")]
+        return Out("\n".join(lines), list_button=_t(lang, "Explain a test", "टेस्ट समझें", "Test samjhein"),
+                   sections=[{"title": _t(lang, "Tests", "टेस्ट", "Tests"), "rows": _test_rows(tests)}])
     groups = C.by_category(tests)
+    lines = [_t(lang, f"*Your report has {c['total']} tests in {len(groups)} groups:*",
+                f"*आपकी रिपोर्ट में {len(groups)} ग्रुप में {c['total']} टेस्ट हैं:*",
+                f"*Aapki report mein {len(groups)} groups mein {c['total']} tests hain:*"), ""]
+    for cat, ts in groups.items():
+        g = C.counts(ts)
+        bits = " ".join(x for x in (f"🟢 {g['normal']}" if g["normal"] else "", f"🟡 {g['mild']}" if g["mild"] else "",
+                                    f"🔴 {g['attention']}" if g["attention"] else "",
+                                    f"⚪ {g['unknown']}" if g["unknown"] else "") if x)
+        lines.append(f"• *{group_name(cat, lang)}* ({len(ts)}): {bits}")
+    if c["mild"] + c["attention"]:
+        lines += ["", _t(lang, "*Outside the normal range:*", "*सामान्य सीमा से बाहर:*", "*Normal range se bahar:*"), ""]
+        lines += _grouped_lines(tests, lang, only_out=True)
+    lines += ["", _t(lang, "Tap a group to see all its tests 👇", "किसी ग्रुप के सभी टेस्ट देखने के लिए टैप करें 👇",
+                     "Kisi group ke saare tests dekhne ke liye tap kijiye 👇")]
     rows = []
     for cat, ts in list(groups.items())[:10]:
         g = C.counts(ts)
         desc = " · ".join(x for x in (f"🟢 {g['normal']}" if g["normal"] else "", f"🟡 {g['mild']}" if g["mild"] else "",
                                       f"🔴 {g['attention']}" if g["attention"] else "",
                                       f"⚪ {g['unknown']}" if g["unknown"] else "") if x)
-        rows.append({"id": f"cat:{cat}", "title": f"{cat} ({len(ts)})", "description": desc})
-    body = _t(lang, "Here are all your tests by group. Tap a group to see its tests 👇",
-              "ये रहे आपके सभी टेस्ट, ग्रुप के हिसाब से। कोई ग्रुप चुनें 👇",
-              "Yeh rahe aapke saare tests, group ke hisaab se. Koi group chuniye 👇")
-    return Out(body, list_button=_t(lang, "View tests", "टेस्ट देखें", "Tests dekhein"),
+        rows.append({"id": f"cat:{cat}", "title": f"{group_name(cat, lang)} ({len(ts)})"[:24], "description": desc})
+    return Out("\n".join(lines), list_button=_t(lang, "View a group", "ग्रुप देखें", "Group dekhein"),
                sections=[{"title": _t(lang, "Test groups", "टेस्ट ग्रुप", "Test groups"), "rows": rows}])
 
 
