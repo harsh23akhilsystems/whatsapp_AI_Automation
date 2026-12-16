@@ -36,9 +36,10 @@ testing. **Bold** = must be set for go-live.
 | Variable | Default | What it does |
 |---|---|---|
 | **`ANTHROPIC_API_KEY`** | – | Claude API key (answers that need AI; picture pages of reports) |
-| `ANTHROPIC_MODEL` / `ANTHROPIC_JUDGE_MODEL` | `claude-haiku-5-5` | Answer model / medicine self-check model |
+| `ANTHROPIC_MODEL` / `ANTHROPIC_JUDGE_MODEL` | `claude-haiku-5-5` | Small, fast model: question type, test names, report reading / medicine self-check model |
+| `ANTHROPIC_EXPLAIN_MODEL` | `claude-sonnet-5-5` | Bigger model, used only for explanations and open questions |
 | `ANTHROPIC_EFFORT` / `ANTHROPIC_TIMEOUT_S` | `low` / `90` | |
-| `PROMPT_VERSION` | `v5` | `prompts/assistant_<v>.txt`; stored on every reply with the KB version |
+| `PROMPT_VERSION` | `v6` | `prompts/assistant_<v>.txt`; stored on every reply with the KB version |
 | `HISTORY_TURNS`, `MAX_REPLY_CHARS`, `MAX_MESSAGE_CHARS`, `ANSWER_TIMEOUT_S`, `ANSWER_MAX_TOKENS` | | Answer size/time limits |
 | `SEVERITY_MILD_PCT` | `35` | How far outside the range still counts as "slightly" high/low |
 | `CRITICAL_CALLBACK_MINUTES` | `60` | A critical value creates a call-back task due within this; overdue → second alert |

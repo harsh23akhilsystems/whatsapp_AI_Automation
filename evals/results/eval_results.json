@@ -1,8 +1,8 @@
 {
- "accuracy": 0.9944903581267218,
+ "accuracy": 0.9972451790633609,
  "n": 363,
- "p50_ms": 5.8,
- "p95_ms": 8.5,
+ "p50_ms": 20.1,
+ "p95_ms": 34.3,
  "failures": [
   {
    "id": "route-172",
@@ -14,19 +14,7 @@
    "ok": false,
    "ok_intent": false,
    "ok_content": true,
-   "ms": 5.8
-  },
-  {
-   "id": "route-174",
-   "source": "labelled",
-   "lang": "mixed",
-   "text": "kamzori kyun hai",
-   "intent": "why_abnormal",
-   "got_intent": "greeting_thanks",
-   "ok": false,
-   "ok_intent": false,
-   "ok_content": true,
-   "ms": 4.9
+   "ms": 24.5
   }
  ]
 }

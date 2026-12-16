@@ -69,5 +69,5 @@ class IsNormal(IntentHandler):
         if tb:
             parts.append(tb)
         await AB.alert_if_critical(ctx, tests)
-        return Reply("\n\n".join(parts), c.followup_buttons(tests, ctx.lang), used_tests=[t["test"] for t in tests],
+        return Reply("\n\n".join(parts), c.followup_buttons(tests, ctx.lang, diet=not tb), used_tests=[t["test"] for t in tests],
                      intent=self.name)

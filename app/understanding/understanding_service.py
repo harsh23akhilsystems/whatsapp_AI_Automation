@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from app.domain.models import Match, Question, TurnContext, Understanding
 from app.knowledge.kb_repository import YamlKnowledgeBase, get_kb
 from app.understanding import alias_resolver, fuzzy_resolver, llm_resolver, semantic_resolver
+from app.understanding.coverage import unread
 from app.understanding.intents import IntentHit, IntentSpec, detect
 from app.understanding.normalizer import normalize
 from app.understanding.test_index import TestIndex, build_index
@@ -29,6 +30,10 @@ NOT_IN_REPORT_INTENTS = {"get_value", "is_normal", "reference_range", "test_info
 PRONOUNS = {"ye", "yeh", "ya", "isko", "iska", "iski", "ise", "is", "it", "this", "that", "woh", "wo", "uska",
             "uski", "usko", "inka", "these", "those", "them", "इसका", "ये", "यह", "इसे", "वो", "उसका"}
 FOLLOW_START = {"aur", "and", "or", "what", "how", "also", "phir", "and what", "और"}
+# decided by code whatever else the message says: the small model can never talk the bot out of these
+SAFETY_INTENTS = {"emergency", "medicine_question", "diagnosis_question", "talk_to_human", "doctor_contact"}
+# answers built from a fixed text: a question with extra words ("can I eat mango?") gets an AI answer instead
+FIXED_TEXT_INTENTS = {"diet_lifestyle"}
 _SPLIT = re.compile(r"[\n?？।!]+")
 _AND_SPLIT = re.compile(r"\s+(?:aur|and|also|और)\s+", re.I)
 
@@ -61,6 +66,8 @@ class UnderstandingService:
         questions = [self._question(s, ctx, idx) for s in segments] or [Question("open_question", raw=ctx.text)]
         questions = await self._llm_fill(questions, ctx)
         questions = self._merge(questions)
+        real = [q for q in questions if q.intent != "greeting_thanks"]
+        questions = real or questions[:1]  # "hii, sugar kitna hai": answer the question, no greeting
         refers = any(q.from_context for q in questions)
         return Understanding(ctx.lang, ctx.script_name, questions, refers)
 
@@ -105,6 +112,8 @@ class UnderstandingService:
         fz, ambiguous = fuzzy_resolver.resolve(text, idx, used)
         matches += fz
         hits = detect(_without(text, matches), self.specs) or detect(text, self.specs)
+        if normalize(text, roman=True) != "hai":  # "hy" (a greeting) is also how people type "hai" (is)
+            hits = [h for h in hits if not (h.name in WHOLE_MESSAGE_ONLY and h.cue == "hai")]
         if matches:  # "b12 theek hai?" is about B12, not a "theek hai" (ok) reply
             hits = [h for h in hits if h.name not in WHOLE_MESSAGE_ONLY]
         missing = [] if matches else self._missing(text)
@@ -112,6 +121,10 @@ class UnderstandingService:
                 "greeting_thanks", "off_topic", "emergency", "talk_to_human", "lab_services")):
             matches = semantic_resolver.resolve(text, idx, self.kb)
         return Segment(text, matches, ambiguous, hits, missing)
+
+    def _cue_words(self, hits: list[IntentHit]) -> frozenset[str]:
+        cues = next((sp.cues for sp in self.specs if hits and sp.name == hits[0].name), ())
+        return frozenset(w for cue in cues for w in normalize(cue, roman=True).split())
 
     def _missing(self, text: str) -> list[str]:
         """Tests the patient names that this report does not contain (e.g. "vitamin D?" on a CBC)."""
@@ -122,10 +135,13 @@ class UnderstandingService:
     def _question(self, seg: Segment, ctx: TurnContext, idx: TestIndex) -> Question:
         tests, group = self._targets(seg.matches, idx)
         intent = self._pick(seg.hits, bool(tests or seg.missing or ctx.focus.get("tests")))
-        q = Question(intent, tests, group, raw=seg.text, missing=seg.missing)
+        q = Question(intent, tests, group, raw=seg.text, missing=seg.missing,
+                     unread=[] if seg.missing else unread(seg.text, seg.hits, seg.matches, self._cue_words(seg.hits)))
         if not intent and not tests and not normalize(seg.text):  # only emoji / symbols ("👍", "🙏")
             return Question("greeting_thanks", raw=seg.text)
         words = set(normalize(seg.text, roman=True).split())
+        if ctx.lang == "en":  # English "is" is a verb ("what is my name"); Hindi "is" means "this"
+            words.discard("is")
         focus_tests = [t for t in ctx.focus.get("tests", []) if ctx.test(t)]
         if seg.ambiguous and not tests:
             return Question("clarify", ambiguous=seg.ambiguous[0], arg=intent or "test_info", raw=seg.text)
@@ -168,15 +184,40 @@ class UnderstandingService:
         return tests, group
 
     async def _llm_fill(self, questions: list[Question], ctx: TurnContext) -> list[Question]:
-        """Only for a question that needs a test and none was found by layers 1-3."""
+        """The small model reads the full message when the rules read only part of it (words left over), found no
+        question type, or no test for a question that needs one. Without it, the rules' best guess stays."""
         if not self.use_llm:
             return questions
+        names = [t["test"] for t in ctx.tests]
         for q in questions:
+            nothing_found = q.intent == "open_question" and not q.tests and not q.missing
+            partly_read = bool(q.unread) and q.intent not in SAFETY_INTENTS | {"open_question", "clarify"}
+            if nothing_found or partly_read:
+                earlier = ctx.recent_texts[1] if len(ctx.recent_texts) > 1 else ""
+                intent, tests = await llm_resolver.route(q.raw, names, ctx.phone, previous=earlier,
+                                                         topic=ctx.focus.get("tests", []))
+                if intent:
+                    self._apply_route(q, intent, tests)
+                continue
             if q.intent in TEST_INTENTS - {"severity", "diet_lifestyle", "which_doctor", "trend"} \
                     and not q.tests and not q.missing and len(q.raw.split()) >= 2:
-                found = await llm_resolver.resolve(q.raw, [t["test"] for t in ctx.tests], ctx.phone)
+                found = await llm_resolver.resolve(q.raw, names, ctx.phone)
                 q.tests = [m.target[5:] for m in found]
         return questions
+
+    @staticmethod
+    def _apply_route(q: Question, intent: str, tests: list[str]) -> None:
+        named = [] if q.from_context else q.tests  # tests written in this message, found by the rules
+        if intent == "unclear":
+            if not named:
+                q.intent, q.arg, q.tests = "clarify", "unclear", []
+            return
+        if tests and set(tests) != set(q.tests):
+            q.group = ""
+        q.intent, q.tests, q.from_context = intent, tests or named, False
+        q.missing = [] if q.tests else q.missing
+        if intent in FIXED_TEXT_INTENTS and q.unread:
+            q.arg = "specific"
 
     @staticmethod
     def _merge(questions: list[Question]) -> list[Question]:

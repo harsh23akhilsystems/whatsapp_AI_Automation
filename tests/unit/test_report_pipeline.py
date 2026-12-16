@@ -187,8 +187,8 @@ async def test_18_page_report_end_to_end_upload_background_and_chat(client, fake
     ans = await answer_message(A, "What does my TSH mean?")
     assert "13.4" in ans.reply and "page" not in ans.reply.lower()  # value card by code; page words removed
     system, user = answers[-1][0]["content"], answers[-1][-1]["content"]
-    assert '"test": "Uric Acid", "value": "6.1"' in system and '"page"' not in system  # all values, no pages
-    assert "<report_pages>" not in user and "TEST CARDS ARE SHOWN ABOVE YOUR REPLY for: TSH" in user
+    assert "TSH|13.4|" in user and "Uric Acid" not in user + system  # only the asked test's section, no pages
+    assert "<report_pages>" not in user and "CARD SHOWN ABOVE YOUR REPLY for: TSH" in user
 
 
 async def test_question_while_report_is_still_being_read(fake_llm):
@@ -298,12 +298,12 @@ async def test_partial_report_tells_ai_which_pages_are_missing(fake_llm, ai_on):
     seen = []
 
     def answer(messages, purpose):
-        seen.append(messages[0]["content"])
+        seen.append(messages[-1]["content"])
         return {"reply": "I don't see TSH in the results I have; our lab team can check it.", "handoff": False,
                 "language": "en", "used_tests": [], "needs_doctor": True}
     fake_llm.responder = answer
     await answer_message(A, "What is my TSH?")
-    assert "a few results of this report may not be listed" in seen[-1] and "page" not in seen[-1].split("NOTE:")[1].split("\n")[0]
+    assert "some results may not be listed yet" in seen[-1] and "page" not in seen[-1].split("NOTE:")[1].split("\n")[0]
 
 
 async def test_missing_reference_ranges_are_not_invented(fake_llm, ai_on):

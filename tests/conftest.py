@@ -13,8 +13,8 @@ from pathlib import Path
 os.environ.update({
     "WHATSAPP_MODE": "mock", "ANTHROPIC_API_KEY": "", "WHATSAPP_APP_SECRET": "", "WHATSAPP_TOKEN": "test-token",
     "WHATSAPP_PHONE_NUMBER_ID": "123456789", "LIVE_MESSAGE_BUDGET": "5", "LIVE_ALLOWED_NUMBERS": "919900000001",
-    "LAB_API_KEY": "lab-key", "ADMIN_API_KEY": "admin-key", "LAB_NAME": "Test Lab", "EMERGENCY_NUMBER": "112", "MAX_REPLY_CHARS": "900",
-    "SIMULATOR_ENABLED": "true", "PROMPT_VERSION": "v5", "QUEUE_INLINE": "true", "CONSENT_REQUIRED": "false", "REPORT_READY_TEMPLATE": "report_ready_v1", "TEMPLATE_LANGUAGE": "en",
+    "LAB_API_KEY": "lab-key", "ADMIN_API_KEY": "admin-key", "LAB_NAME": "Test Lab", "EMERGENCY_NUMBER": "112", "MAX_REPLY_CHARS": "600",
+    "SIMULATOR_ENABLED": "true", "PROMPT_VERSION": "v6", "QUEUE_INLINE": "true", "CONSENT_REQUIRED": "false", "REPORT_READY_TEMPLATE": "report_ready_v1", "TEMPLATE_LANGUAGE": "en",
     "TEMPLATE_LANGUAGE_HI": "hi", "REPORT_FALLBACK_TEMPLATE": "", "REPORT_TEMPLATE_DOCUMENT": "true",
     "OFFICE_HOURS": "00:00-23:59", "OFFICE_DAYS": "Mon-Sun", "DEBOUNCE_MS": "0", "WHATSAPP_VERIFY_TOKEN": "verify-me",
 })
@@ -38,6 +38,11 @@ class FakeLLM:
     def __init__(self, responder=None):
         self.calls: list[dict] = []
         self.responder = responder or self.default
+        self.router = lambda messages: {}
+
+    def sent(self, purpose="answer"):
+        """Messages of every call with this purpose (the question router is a separate call: "route")."""
+        return [c["messages"] for c in self.calls if c["purpose"] == purpose]
 
     @staticmethod
     def default(messages, purpose):
@@ -49,7 +54,8 @@ class FakeLLM:
     async def chat_json(self, messages, *, purpose, model=None, phone=None, max_tokens=16000, effort=None,
                         schema=None, cache=False, timeout=None):
         self.calls.append({"messages": messages, "purpose": purpose, "phone": phone})
-        out = self.responder(messages, purpose)
+        # responders written for answers don't know the router: it then behaves as "no opinion"
+        out = self.router(messages) if purpose == "route" else self.responder(messages, purpose)
         if isinstance(out, Exception):
             raise out
         return out

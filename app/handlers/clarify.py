@@ -13,6 +13,9 @@ class Clarify(IntentHandler):
     name = "clarify"
 
     async def handle(self, ctx: TurnContext, q: Question) -> Reply:
+        if q.arg == "unclear":
+            out = R.not_sure(ctx.lang)
+            return Reply(out.text, out.buttons, intent=self.name, events=["unclear"])
         options = [t for t in c.tests_of(ctx, q.ambiguous)][:3]
         ctx.extra["pending_intent"] = q.arg or "test_info"
         if len(options) >= 2:

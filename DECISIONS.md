@@ -185,3 +185,23 @@ installed):
 - Ops: `GET /admin/reports/{id}/extraction` shows the page-by-page result (no values), and
   `POST /admin/reports/{id}/reprocess` re-reads a stored report.
 - Logs: report id, page counts, method counts, test count, dropped count, status and duration only.
+
+## Fewer tokens per reply (2026-12-16)
+Replaces the older notes above about the answer model, the per-patient system prompt and `max_tokens`.
+- Fact questions (count, value, range, normal or not, lists, sections, trend, report details) and diet tips are
+  built by code: no AI call. A message whose type the rules can't find goes to a small router (`ANTHROPIC_MODEL`,
+  Haiku); "unclear" becomes one short question, never an unrelated list.
+- Explanations use `ANTHROPIC_EXPLAIN_MODEL` (default `claude-sonnet-5-5`). Not Opus 5.5: its thinking can't be
+  turned off, and thinking counts towards the 300-token cap. Setting it to `claude-haiku-5-5` is ~20x cheaper.
+- Sonnet 5.5 turns thinking off with `between_tools`, which other models refuse, so the refusal fallback is not
+  sent on those calls; a refusal gets our own template.
+- The system prompt (`assistant_v6.txt`, under 300 words) is the same for everyone and cached. Patient data (only
+  the asked tests + their section, max 8 lines) is in the user turn. Caching needs 512+ tokens: check `cached` in the log.
+- Each reply logs its tokens ("replied to ... tokens=") and stores them in `messages.meta.tokens`.
+
+## Reading the whole message (2026-12-16)
+Different questions sharing one keyword got the same reply ("2 min summary" / "2 year health summary").
+- `app/understanding/coverage.py` lists the words the rules did not understand. If any are left, the small model reads
+  the full message (with the previous one) and picks the question type. Plain fact questions still need no AI.
+- It can't override emergency, medicine, diagnosis, doctor-contact or talk-to-the-lab; if it is down, the rules' guess is used.
+- A fixed reply is not sent twice for a differently worded question: the AI answers the new one (`repeat_avoided` event).

@@ -19,7 +19,8 @@ class DoctorContactRequest(IntentHandler):
             "doctors mobile", "doctors contact", "doctors name", "my doctor s", "dr mobile", "dr number", "dr no",
             "dr ka number", "dr phone", "dr contact", "contact my doctor", "contact doctor", "call my doctor",
             "reach my doctor", "doctor se baat", "doctor se baat karni hai", "doctor se kaise", "who is my doctor",
-            "kaun hai mera doctor", "mera doctor kaun", "hospital address", "hospital ka address",
+            "kaun hai mera doctor", "mera doctor kaun", "doctor address", "doctors address", "doctor adress", "doctors adress",
+            "doctor ka address", "dr address", "hospital address", "hospital ka address",
             "hospital ka pata", "clinic address", "clinic ka address", "hospital kahan", "clinic kahan",
             "डॉक्टर का नंबर", "डॉक्टर का मोबाइल", "डॉक्टर का नाम", "डॉक्टर का फोन", "डॉक्टर से बात",
             "अस्पताल का पता", "डॉक्टर की जानकारी", "डॉक्टर का संपर्क")

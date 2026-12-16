@@ -132,15 +132,16 @@ def diet_btn(group: str, lang: str) -> tuple[str, str]:
     return btn(lang, f"diet:{group}", "Diet tips", "खान-पान टिप्स", "Diet tips")
 
 
-def followup_buttons(tests: list[dict], lang: str) -> list[tuple[str, str]]:
+def followup_buttons(tests: list[dict], lang: str, *, diet: bool = True) -> list[tuple[str, str]]:
+    """Next steps that make sense: only for out-of-range results (normal ones need none)."""
     bad = [t for t in tests if t["status"] in ("high", "low")]
     out: list[tuple[str, str]] = []
     if bad:
         out.append(why_btn(worst(bad), lang))  # type: ignore[arg-type]
         g = group_of(bad) or bad[0].get("group", "")
-        if g and get_kb().group(g):
+        if diet and g and get_kb().group(g):
             out.append(diet_btn(g, lang))
-    out.append(talk_btn(lang))
+        out.append(talk_btn(lang))
     return out[:3]
 
 

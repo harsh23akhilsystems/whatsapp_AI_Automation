@@ -56,7 +56,7 @@ async def test_ingest_open_window_sends_document_directly(client):
     assert r.json()["delivery_status"] == "template:sent,summary:sent"
     assert _outs() == [("template", "sent"), ("interactive", "sent")]
     r2 = await client.post("/simulator/send", json={"phone": P, "text": "Get my report"})
-    assert [o["kind"] for o in r2.json()["outbox"]] == ["interactive"]  # PDF is never sent twice
+    assert [o["kind"] for o in r2.json()["outbox"]] == ["text"]  # PDF is never sent twice
     assert "already in this chat" in r2.json()["outbox"][0]["text"]
 
 

@@ -39,6 +39,7 @@ def _bool(name: str, default: bool) -> bool:
 class Settings:
     anthropic_api_key: str = ""
     llm_model: str = "claude-haiku-5-5"
+    llm_explain_model: str = "claude-sonnet-5-5"   # bigger model: explanations and open questions only
     llm_judge_model: str = "claude-haiku-5-5"
     llm_effort: str = "low"
     llm_timeout_s: float = 90.0
@@ -88,7 +89,7 @@ class Settings:
     max_debounce_ms: int = 2500
     worker_concurrency: int = 32       # turns running at once (across all patients)
     queue_inline: bool = False         # tests: the webhook waits for the turn to finish
-    answer_max_tokens: int = 1200
+    answer_max_tokens: int = 300
     answer_timeout_s: float = 12.0
     template_has_name_param: bool = False
 
@@ -121,15 +122,15 @@ class Settings:
     emergency_number: str = ""          # shown in emergencies only when configured (e.g. 112)
     lab_api_key: str = "change-me"
     admin_api_key: str = "change-me"
-    history_turns: int = 8
-    max_reply_chars: int = 900
+    history_turns: int = 4
+    max_reply_chars: int = 600
     data_retention_days: int = 30
     report_text_max_chars: int = 6000
 
     mongodb_uri: str = "mongodb://127.0.0.1:27017"
     mongodb_db: str = "Whatsapp_AI_Automation"
     mongodb_timeout_ms: int = 5000
-    prompt_version: str = "v5"
+    prompt_version: str = "v6"
     simulator_enabled: bool = True
     log_level: str = "INFO"
 
@@ -151,6 +152,7 @@ def load_settings() -> Settings:
     return Settings(
         anthropic_api_key=_env("ANTHROPIC_API_KEY"),
         llm_model=_env("ANTHROPIC_MODEL", "claude-haiku-5-5") or "claude-haiku-5-5",
+        llm_explain_model=_env("ANTHROPIC_EXPLAIN_MODEL", "claude-sonnet-5-5") or "claude-sonnet-5-5",
         llm_judge_model=_env("ANTHROPIC_JUDGE_MODEL", "claude-haiku-5-5") or "claude-haiku-5-5",
         llm_effort=_env("ANTHROPIC_EFFORT", "low") or "low",
         llm_timeout_s=float(_env("ANTHROPIC_TIMEOUT_S", "90") or 90),
@@ -199,7 +201,7 @@ def load_settings() -> Settings:
         max_debounce_ms=_int("MAX_DEBOUNCE_MS", 2500),
         worker_concurrency=_int("WORKER_CONCURRENCY", 32),
         queue_inline=_env("QUEUE_INLINE", "false").lower() in ("1", "true", "yes"),
-        answer_max_tokens=_int("ANSWER_MAX_TOKENS", 1200),
+        answer_max_tokens=_int("ANSWER_MAX_TOKENS", 300),
         answer_timeout_s=float(_env("ANSWER_TIMEOUT_S", "12") or 12),
         template_has_name_param=_bool("TEMPLATE_HAS_NAME_PARAM", False),
         live_message_budget=_int("LIVE_MESSAGE_BUDGET", 5),
@@ -229,14 +231,14 @@ def load_settings() -> Settings:
         emergency_number=_env("EMERGENCY_NUMBER", ""),
         lab_api_key=_env("LAB_API_KEY", "change-me"),
         admin_api_key=_env("ADMIN_API_KEY", "change-me"),
-        history_turns=_int("HISTORY_TURNS", 8),
-        max_reply_chars=_int("MAX_REPLY_CHARS", 900),
+        history_turns=_int("HISTORY_TURNS", 4),
+        max_reply_chars=_int("MAX_REPLY_CHARS", 600),
         data_retention_days=_int("DATA_RETENTION_DAYS", 30),
         report_text_max_chars=_int("REPORT_TEXT_MAX_CHARS", 6000),
         mongodb_uri=_env("MONGODB_URI", "mongodb://127.0.0.1:27017"),
         mongodb_db=_env("MONGODB_DB", "Whatsapp_AI_Automation"),
         mongodb_timeout_ms=int(_env("MONGODB_TIMEOUT_MS", "5000")),
-        prompt_version=_env("PROMPT_VERSION", "v5"),
+        prompt_version=_env("PROMPT_VERSION", "v6"),
         # The simulator triggers real sends in live mode, so it is always off there.
         simulator_enabled=_bool("SIMULATOR_ENABLED", True) and mode != "live",
         log_level=_env("LOG_LEVEL", "INFO"),

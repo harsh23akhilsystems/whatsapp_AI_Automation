@@ -13,7 +13,7 @@ from datetime import timedelta
 from app import audit, db
 from app.config import settings
 
-ERASE_RE = re.compile(r"\b(delete|erase|remove|forget)\s+(all\s+)?(my|meri|mera)\s+(data|details|information|info|"
+ERASE_RE = re.compile(r"\b(delete|delte|delet|dlete|erase|remove|forget)\s+(all\s+)?(my|meri|mera)\s+(data|details|records?|information|info|"
                       r"chats?|reports?)\b|\bforget me\b|(mera|meri)\s+(data|details?|jaankari)\s+(delete|hatao|mitao|"
                       r"hata do|mita do)|डेटा\s*(हटाएं|हटाओ|डिलीट)|मेरी जानकारी (हटाएं|मिटाएं)", re.I)
 ACCESS_RE = re.compile(r"who (has )?(seen|viewed|accessed|opened) my (data|report|chat)|access log|"

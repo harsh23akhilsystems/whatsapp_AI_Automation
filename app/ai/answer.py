@@ -25,7 +25,7 @@ from app.ai import guardrails as G
 from app.ai import memory, schemas
 from app.ai import postprocess as P
 from app.ai import replies as R
-from app.ai.llm import LLMError, get_llm
+from app.ai.llm import LLMError, get_llm, start_turn
 from app.composer.formatter import merge
 from app.config import BASE_DIR, settings
 from app.domain.models import TurnContext
@@ -53,6 +53,7 @@ class Answer:
     intent: str = ""
     disclaimer_report: str | None = None
     population_note: str = ""                        # "<report_id>:child|pregnancy" once shown
+    tokens: dict[str, int] = field(default_factory=dict)  # AI tokens this reply used (empty/0 = built by code)
 
 
 # ------------------------------------------------------------ fixed texts ---
@@ -137,7 +138,7 @@ def load_reports(phone: str, limit: int = 3) -> list[dict]:
 
 
 def _report_json(rep: dict, tests: list[dict] | None = None) -> str:
-    """The values the LLM sees: computed status/severity and previous value; no pages, no raw text."""
+    """Every value of the report, for checking the numbers in an AI reply (never sent to the AI)."""
     rows = []
     for t in tests if tests is not None else C.enrich(rep):
         row = {"test": t["test"], "value": t["value"], "unit": t.get("unit", ""),
@@ -163,9 +164,9 @@ def allowed_numbers(reports: list[dict], user_texts: list[str]) -> set[str]:
 
 
 def grounded_fallback(question: str, tests: list[dict], lang: str = "en") -> str:
-    """Deterministic reply straight from the assessed values (when the LLM can't give a safe answer)."""
-    chosen = C.resolve_tests(question, tests) or [t for t in tests if t["severity"] != "normal"
-                                                   and t["status"] != "unknown"] or tests[:5]
+    """The asked tests straight from the report, when the AI can't answer. "" if no test was named: an
+    unrelated list is never sent (the caller asks what the patient meant)."""
+    chosen = C.resolve_tests(question, tests)
     if not chosen:
         return ""
     head = _t(lang, "Here is what your report shows:", "आपकी रिपोर्ट में यह है:", "Aapki report mein yeh hai:")
@@ -174,31 +175,45 @@ def grounded_fallback(question: str, tests: list[dict], lang: str = "en") -> str
 
 # ---------------------------------------------------------------- prompts ---
 
-def _partial_note(rep: dict) -> str:
+MAX_PROMPT_TESTS = 8
+_FLAG = {"high": "H", "low": "L", "normal": "N"}
+
+
+def compact_test(t: dict) -> str:
+    """HbA1c|8.1|%|4.0-5.6|H  (plus "|was 7.4 on 2026-06-10" when an earlier report has the test)"""
+    rng = re.sub(r"\s*([-–])\s*", r"\1", (t.get("reference_range") or "-").strip())
+    line = "|".join([t["test"], str(t.get("value") or ""), t.get("unit") or "", rng, _FLAG.get(t["status"], "?")])
+    p = t.get("previous")
+    return line + (f"|was {p['value']} on {p.get('date') or 'an earlier report'}" if p else "")
+
+
+def prompt_tests(focus: list[dict], tests: list[dict]) -> list[dict]:
+    """Only what the question needs: the asked tests + their section, abnormal ones first. No test asked (a
+    question about overall health): the out-of-range results only. Never the full report."""
+    bad_first = sorted(tests, key=lambda t: R.SEV_ORDER[t["severity"]])
+    if focus:
+        names, cats = {t["test"] for t in focus}, {t["category"] for t in focus}
+        rest = [t for t in bad_first if t["category"] in cats and t["test"] not in names]
+        return (focus + rest)[:MAX_PROMPT_TESTS]
+    return [t for t in bad_first if t["status"] in ("high", "low")][:MAX_PROMPT_TESTS]
+
+
+def report_block(rep: dict, focus: list[dict], tests: list[dict]) -> str:
+    c = C.counts(tests)
+    lines = [f"REPORT: {rep.get('report_date') or 'date unknown'}; {c['total']} tests, {c['normal']} normal, "
+             f"{c['mild']} slightly out, {c['attention']} need attention", "TESTS:",
+             *(compact_test(t) for t in prompt_tests(focus, tests))]
     ex = rep.get("extraction") or {}
-    if ex.get("status") == "completed" or not ex.get("total_pages"):
-        return ""
-    return ("\nNOTE: a few results of this report may not be listed above yet. If the patient asks about a test "
-            "that is not listed, say you don't see it in the results you have and that the lab team can check it "
-            "for them. Do not say the test was not done.")
+    if ex.get("total_pages") and ex.get("status") != "completed":
+        lines.append("NOTE: some results may not be listed yet. If asked about one, say the lab team can check it; "
+                     "never say the test was not done.")
+    return "\n".join(lines)
 
 
-def load_system_prompt(rep: dict, older: list[dict], tests: list[dict], version: str | None = None) -> str:
+def load_system_prompt(version: str | None = None) -> str:
+    """The same text for every patient, so it can be prompt-cached."""
     version = version or settings.prompt_version
-    tpl = (BASE_DIR / "prompts" / f"assistant_{version}.txt").read_text(encoding="utf-8")
-    older_txt = ""
-    if older:
-        parts = [f"- {o.get('report_date') or 'earlier'}: {_report_json(o, C.enrich(o))}" for o in older]
-        older_txt = "OLDER REPORTS OF THIS PATIENT (only for comparison questions):\n" + "\n".join(parts)
-    values = {
-        "LAB_NAME": settings.lab_name, "MAX_REPLY_CHARS": str(settings.max_reply_chars),
-        "patient_name": R.first_name(rep.get("patient_name")) or "the patient",
-        "report_date": rep.get("report_date") or "unknown",
-        "report_json": _report_json(rep, tests) + _partial_note(rep), "older_reports": older_txt,
-        "report_text": "",  # older prompt versions: the LLM no longer gets raw report text
-    }
-    # single-pass substitution so braces inside the report can't be interpreted as placeholders
-    return re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), tpl)
+    return (BASE_DIR / "prompts" / f"assistant_{version}.txt").read_text(encoding="utf-8").strip()
 
 
 def _wrap_user(text: str) -> str:
@@ -315,6 +330,14 @@ def bot_paused(phone: str) -> bool:
 
 async def answer_message(phone: str, text: str, *, inbound_id: int | None = None,
                          interactive_id: str = "") -> Answer:
+    """One reply, with the AI tokens it used (0 for questions answered from the report data)."""
+    tokens = start_turn()
+    ans = await _answer(phone, text, inbound_id=inbound_id, interactive_id=interactive_id)
+    ans.tokens = tokens
+    return ans
+
+
+async def _answer(phone: str, text: str, *, inbound_id: int | None = None, interactive_id: str = "") -> Answer:
     """One reply for one inbound turn: safety first, report state, then understand -> handlers -> compose."""
     text = (text or "").strip()[:2000]
     everyone, recent = await asyncio.gather(asyncio.to_thread(load_reports, phone, 20),
@@ -334,7 +357,32 @@ async def answer_message(phone: str, text: str, *, inbound_id: int | None = None
     und = await get_service().understand(ctx)
     replies = await asyncio.gather(*(get(q.intent).handle(ctx, q) for q in und.questions))
     await asyncio.to_thread(_save_focus, phone, und, list(replies), ctx)
-    return _to_answer(phone, ctx, merge(list(replies)))
+    return _to_answer(phone, ctx, await _no_repeat(ctx, und, merge(list(replies))))
+
+
+# replies with a fixed text: the same one again for a different question means the question was not answered.
+# (A value or a count asked twice in other words is rightly the same answer, so those are not here.)
+REPEAT_CHECK = {"report_overview", "diet_lifestyle", "clarify", "out_of_range_list", "list_tests", "lab_services",
+                "why_abnormal", "which_doctor", "off_topic"}
+
+
+async def _no_repeat(ctx, und, out):  # noqa: ANN001
+    """The patient typed something new but would get a reply they already have: let the AI answer the new words."""
+    if ctx.interactive_id or out.intent not in REPEAT_CHECK:
+        return out
+    earlier = await asyncio.to_thread(memory.question_already_answered_with, ctx.phone, out.text)
+    from app.understanding.coverage import same_question
+    if earlier is None or same_question(earlier, ctx.text):
+        return out
+    from app.handlers import _llm
+    focus = [t for t in (ctx.test(n) for n in und.questions[-1].tests) if t]
+    gen = await _llm.generate(ctx, ctx.text, focus=focus, intent="open_question",
+                              task=f"The patient already got the reply below for another message. Do not repeat it; answer "
+                                   f"what this message asks.\nEARLIER REPLY: {out.text[:300]}")
+    if gen is None or not gen.text:
+        return out
+    gen.events.append(f"repeat_avoided:{out.intent}")
+    return gen
 
 
 async def _picked_person(phone: str, rid: str, everyone: list[dict], lang: str, inbound_id: int | None) -> Answer:
@@ -345,7 +393,7 @@ async def _picked_person(phone: str, rid: str, everyone: list[dict], lang: str, 
     await asyncio.to_thread(family.set_active, phone, rid)
     audit.log("family_report_selected", phone=phone, report_id=rid)
     if question:
-        return await answer_message(phone, question, inbound_id=inbound_id)
+        return await _answer(phone, question, inbound_id=inbound_id)
     name = (rep.get("patient_name") or "").split()[0].title() if rep.get("patient_name") else ""
     return _finalize(phone, Answer(_t(lang, f"Okay, we're now talking about {name}'s report. What would you like to know?",
                                       f"ठीक है, अब हम {name} की रिपोर्ट की बात कर रहे हैं। आप क्या जानना चाहते हैं?",
@@ -384,7 +432,7 @@ async def _privacy(phone: str, text: str, iid: str, lang: str, reports: list[dic
         if not ok:
             return _finalize(phone, Answer(reply, language=lang, events=["verify_failed"], intent="verify"))
         if question:
-            return await answer_message(phone, question)
+            return await _answer(phone, question)
         return _finalize(phone, Answer(_t(lang, "Thank you, verified ✅ What would you like to know about the report?",
                                           "धन्यवाद, पुष्टि हो गई ✅ रिपोर्ट के बारे में आप क्या जानना चाहते हैं?",
                                           "Thank you, verify ho gaya ✅ Report ke baare mein kya jaanna chahte hain?"),
@@ -467,10 +515,26 @@ def _save_focus(phone: str, und, replies: list, ctx: TurnContext) -> None:  # no
     db.col("patients").update_one({"_id": phone}, {"$set": {"focus": focus}})
 
 
+LONG_ANSWER_CHARS = 300
+ALWAYS_BUTTONS = {"report_overview", "clarify", "erase_request"}   # the summary, and "what did you mean?" questions
+SAME_AS = {"report_overview": "summary", "out_of_range_list": "out_of_range", "list_tests": "all_tests",
+           "diet_lifestyle": "diet", "why_abnormal": "why", "get_report": "get_report"}
+
+
+def useful_buttons(r, tapped: str = "") -> list:  # noqa: ANN001
+    """Buttons only under the summary, a clarifying question or a long answer; never one that repeats what
+    was just answered."""
+    intents = set(r.intent.split("+"))
+    if not intents & ALWAYS_BUTTONS and len(r.text) < LONG_ANSWER_CHARS:
+        return []
+    done = {SAME_AS[i] for i in intents if i in SAME_AS}
+    return [b for b in r.buttons if b[0] != tapped and b[0].partition(":")[0] not in done][:3]
+
+
 def _to_answer(phone: str, ctx: TurnContext, r) -> Answer:  # noqa: ANN001
     lang = "other" if ctx.script_name else ctx.lang
     ans = Answer(r.text, r.handoff, lang, r.used_tests, r.events, escalation=r.escalation,
-                 escalation_reason=r.escalation_reason, buttons=r.buttons, list_button=r.list_button,
+                 escalation_reason=r.escalation_reason, buttons=useful_buttons(r, ctx.interactive_id), list_button=r.list_button,
                  sections=r.sections, send_pdf=r.send_pdf, silent=r.silent, intent=r.intent)
     if r.send_pdf and not r.text:
         return ans

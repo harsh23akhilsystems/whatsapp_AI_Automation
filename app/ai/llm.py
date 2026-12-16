@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import defaultdict
+from contextvars import ContextVar
 from typing import Any, Protocol
 
 from app.config import settings
@@ -63,7 +64,26 @@ class LLMProtocol(Protocol):
 USAGE_TOTALS: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
 
 
-def _log_usage(phone: str | None, purpose: str, model: str, pt: int, ct: int) -> None:
+# tokens used by the reply being prepared now: {"input", "output", "cached", "calls"} (see start_turn)
+_TURN: ContextVar[dict[str, int] | None] = ContextVar("turn_tokens", default=None)
+
+
+def start_turn() -> dict[str, int]:
+    """Start counting the tokens of one reply. Calls made in child tasks add to the same dict."""
+    t = {"input": 0, "output": 0, "cached": 0, "calls": 0}
+    _TURN.set(t)
+    return t
+
+
+def _log_usage(phone: str | None, purpose: str, model: str, pt: int, ct: int, *, raw_in: int | None = None,
+               cached: int = 0) -> None:
+    """pt = billable-equivalent input (cost); raw_in = every input token, cached or not (the per-reply log)."""
+    turn = _TURN.get()
+    if turn is not None:
+        turn["input"] += pt if raw_in is None else raw_in
+        turn["output"] += ct
+        turn["cached"] += cached
+        turn["calls"] += 1
     USAGE_TOTALS[model][0] += pt
     USAGE_TOTALS[model][1] += ct
     USAGE_TOTALS[model][2] += 1
@@ -108,6 +128,16 @@ def to_anthropic(messages: list[dict]) -> tuple[str, list[dict]]:
     return "\n\n".join(system_parts), out
 
 
+THINKING_HEADROOM = 1500
+
+
+def _thinking_off(model: str, effort: str) -> dict | None:
+    """How to turn thinking off for this model; None if it can't be (Opus 5.5, Fable)."""
+    if effort in ("xhigh", "max") or model.startswith(("claude-opus-5-5", "claude-fable", "claude-mythos")):
+        return None
+    return {"type": "between_tools" if model.startswith("claude-sonnet-5-5") else "disabled"}
+
+
 class AnthropicLLM:
     def __init__(self) -> None:
         self._client = None
@@ -135,12 +165,19 @@ class AnthropicLLM:
             output_config["format"] = {"type": "json_schema", "schema": schema}
         kwargs: dict[str, Any] = dict(model=model, max_tokens=max_tokens, messages=msgs,
                                       output_config=output_config)
-        if model in FALLBACK_MODELS:
+        if max_tokens <= 1000:  # thinking counts towards max_tokens: a small cap would cut the reply off
+            off = _thinking_off(model, output_config["effort"])
+            if off:
+                kwargs["thinking"] = off
+            else:
+                kwargs["max_tokens"] = max_tokens + THINKING_HEADROOM
+        # "between_tools" is refused by the models a fallback would switch to: a refusal then uses our own template
+        if model in FALLBACK_MODELS and kwargs.get("thinking", {}).get("type") != "between_tools":
             kwargs.update(betas=[FALLBACK_BETA], fallbacks="default")
         if system:
-            kwargs["system"] = system
-        if cache:  # the per-patient system prompt repeats on every turn of a chat
-            kwargs["cache_control"] = {"type": "ephemeral"}
+            # cached: the same system prompt for every patient; the patient's data is in the user turn
+            kwargs["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}] \
+                if cache else system
         if timeout:
             kwargs["timeout"] = timeout
 
@@ -163,7 +200,8 @@ class AnthropicLLM:
         cache_w = getattr(u, "cache_creation_input_tokens", 0) or 0
         cache_r = getattr(u, "cache_read_input_tokens", 0) or 0
         billable_in = int((u.input_tokens or 0) + 1.25 * cache_w + 0.1 * cache_r)
-        _log_usage(phone, purpose, model, billable_in, u.output_tokens or 0)
+        _log_usage(phone, purpose, model, billable_in, u.output_tokens or 0,
+                   raw_in=(u.input_tokens or 0) + cache_w + cache_r, cached=cache_r)
 
         if resp.stop_reason == "refusal":
             raise LLMError("model declined the request (refusal)")

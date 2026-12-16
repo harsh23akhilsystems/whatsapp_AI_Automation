@@ -10,7 +10,7 @@ from app.handlers.registry import register
 class ListTests(IntentHandler):
     name = "list_tests"
     cues = ("list all", "list of tests", "all tests", "all the test", "saare test", "sare test", "sabhi test",
-            "sab test", "kaun kaun se test", "which tests", "tests done", "kitne test", "सभी टेस्ट", "सारे टेस्ट")
+            "sab test", "kaun kaun se test", "which tests", "tests done", "सभी टेस्ट", "सारे टेस्ट")
     priority = 42
 
     async def handle(self, ctx: TurnContext, q: Question) -> Reply:

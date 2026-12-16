@@ -121,10 +121,10 @@ def _is_thanks(text: str) -> bool:
 
 
 def _summary_just_sent(phone: str) -> bool:
-    """The report card was the bot's last message, less than SUMMARY_GRACE_S ago."""
-    last = db.col("messages").find_one({"phone": phone, "direction": "out"}, {"meta.kind": 1, "created_at": 1},
-                                       sort=[("_id", -1)])
-    if not last or (last.get("meta") or {}).get("kind") != "report_ready":
+    """A summary (the report card or "See summary") was sent less than SUMMARY_GRACE_S ago."""
+    last = db.col("messages").find_one({"phone": phone, "direction": "out", "$or": [
+        {"meta.kind": "report_ready"}, {"meta.intent": "report_overview"}]}, {"created_at": 1}, sort=[("_id", -1)])
+    if not last:
         return False
     return (db.utcnow() - last["created_at"]).total_seconds() < SUMMARY_GRACE_S
 
@@ -144,7 +144,7 @@ def _plan(phone: str, g: Group, flushed: bool) -> str:
     if flushed and small in ("greeting_thanks", "get_report", "report_overview"):
         return "summary_was_answer"  # e.g. "Explain my report" on the template: the summary card is the answer
     if small == "greeting_thanks" and not _is_thanks(g.text) and _summary_just_sent(phone):
-        return "summary_was_answer"  # "hii" right after the card (which already greets): nothing extra
+        return "summary_was_answer"  # "hii" right after a summary: nothing extra
     if consent.keyword(g.text):
         return "consent"
     return "answer"

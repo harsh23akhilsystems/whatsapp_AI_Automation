@@ -1,8 +1,8 @@
 # Eval report
 
-**361/363 correct = 99.4%** (intent and, where set, the right number in the reply). Fake AI: code paths only.
+**362/363 correct = 99.7%** (intent and, where set, the right number in the reply). Fake AI: code paths only.
 
-Per-question processing time (no AI wait): p50 5.8 ms, p95 8.5 ms
+Per-question processing time (no AI wait): p50 20.1 ms, p95 34.3 ms
 
 
 ## By lang
@@ -12,7 +12,7 @@ Per-question processing time (no AI wait): p50 5.8 ms, p95 8.5 ms
 | en | 71/71 | 100% |
 | hi | 45/45 | 100% |
 | hinglish | 71/71 | 100% |
-| mixed | 174/176 | 99% |
+| mixed | 175/176 | 99% |
 
 ## By intent
 
@@ -43,18 +43,17 @@ Per-question processing time (no AI wait): p50 5.8 ms, p95 8.5 ms
 | trend | 4/4 | 100% |
 | units | 2/2 | 100% |
 | which_doctor | 4/4 | 100% |
-| why_abnormal | 29/30 | 97% |
+| why_abnormal | 30/30 | 100% |
 
 ## By source
 
 | source | correct | accuracy |
 |---|---|---|
 | generated | 187/187 | 100% |
-| labelled | 174/176 | 99% |
+| labelled | 175/176 | 99% |
 
-## Failures (2)
+## Failures (1)
 
 | id | lang | text | expected | got | content ok |
 |---|---|---|---|---|---|
 | route-172 | mixed | dil ki report kaisi hai | is_normal | report_overview | True |
-| route-174 | mixed | kamzori kyun hai | why_abnormal | greeting_thanks | True |

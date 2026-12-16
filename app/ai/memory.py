@@ -12,20 +12,33 @@ def save_message(phone: str, direction: str, text: str, msg_type: str = "text",
                                   "wa_message_id": wa_message_id, "meta": meta or {}})
 
 
+HISTORY_MSG_CHARS = 300  # an earlier long list is context, not data: the report values are sent separately
+
+
 def history(phone: str, turns: int, before_id: int | None = None) -> list[dict]:
-    """Last `turns` messages as chat messages, oldest first."""
+    """Last `turns` messages as chat messages, oldest first, long ones shortened."""
     q: dict = {"phone": phone}
     if before_id is not None:
         q["_id"] = {"$lt": before_id}
     rows = list(db.col("messages").find(q).sort("_id", DESCENDING).limit(turns))
-    out = []
+    out: list[dict] = []
     for r in reversed(rows):
         if r["direction"] == "in":
             content = r["text"] if r.get("msg_type", "text") == "text" else f"[patient sent a {r['msg_type']}]"
-            out.append({"role": "user", "content": content})
+            out.append({"role": "user", "content": content[:HISTORY_MSG_CHARS]})
         else:
-            out.append({"role": "assistant", "content": r["text"]})
+            out.append({"role": "assistant", "content": r["text"][:HISTORY_MSG_CHARS]})
     return out
+
+
+def question_already_answered_with(phone: str, reply: str, lookback: int = 12) -> str | None:
+    """The patient message that recently got this same reply, or None."""
+    rows = list(db.col("messages").find({"phone": phone}, {"text": 1, "direction": 1}).sort("_id", DESCENDING).limit(lookback))
+    start = reply.strip()[:600]  # a long reply is split into several messages
+    for i, r in enumerate(rows):
+        if start and r["direction"] == "out" and (r.get("text") or "").startswith(start):
+            return next((x.get("text", "") for x in rows[i + 1:] if x["direction"] == "in"), None)
+    return None
 
 
 def user_texts(phone: str, turns: int) -> list[str]:

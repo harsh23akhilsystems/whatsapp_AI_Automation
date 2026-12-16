@@ -24,6 +24,7 @@ class Question:
     ambiguous: list[str] = field(default_factory=list)  # equally likely tests -> ask which one
     from_context: bool = False
     missing: list[str] = field(default_factory=list)  # named tests NOT in this report
+    unread: list[str] = field(default_factory=list)   # words the rules did not understand
 
 
 @dataclass

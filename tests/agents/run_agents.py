@@ -1,4 +1,4 @@
-!"""20-agent AI test harness (WHATSAPP_MODE=mock only - zero Meta messages).
+"""20-agent AI test harness (WHATSAPP_MODE=mock only - zero Meta messages).
 
 Each persona = a Claude-driven simulated patient that chats with the bot through
 the simulator (in-process), then an LLM judge + deterministic code checks grade it.

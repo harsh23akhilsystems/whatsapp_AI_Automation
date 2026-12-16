@@ -17,7 +17,7 @@ class GreetingThanks(IntentHandler):
     name = "greeting_thanks"
     cues = ("hi", "hii", "hello", "helo", "helloo", "hellow", "hlo", "hloo", "hey", "heyy", "hy", "hie",
             "namaste", "namaskar", "good morning", "good evening", "good afternoon", "gm",
-            "नमस्ते", "हेलो", "हाय", *THANKS)
+            "how are you", "kaise ho", "kaise hain aap", "नमस्ते", "हेलो", "हाय", *THANKS)
     priority = 8
     whole_message = True
 

@@ -199,6 +199,7 @@ def get_facts(report: dict, tests: list[dict]) -> dict:
 
 def numbers(facts: dict) -> set[str]:
     """Every number the facts contain (counts, values, ranges, distances): allowed in an AI reply."""
-    from app.ai import guardrails as G
     import json
+
+    from app.ai import guardrails as G
     return G.numbers_in(json.dumps(facts, ensure_ascii=False))

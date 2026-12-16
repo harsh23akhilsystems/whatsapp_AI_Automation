@@ -111,14 +111,14 @@ async def test_transcript_replay_before_after(client, fake_llm):
     ready, answer = sent[1]["text"], sent[2]["text"]
     assert ready.startswith("Hi Rahul 👋 Your report from 9 Dec is ready.") and "• 9 tests done" in ready
     assert "🟢" in ready and "🔴" in ready and ready.count("not a diagnosis") == 1
-    assert "This is your health checkup report from Test Lab" in answer and "vitamins" in answer
+    assert "This is your health checkup report from Test Lab" in answer and "Vitamins (1)" in answer
     assert "*TSH Ultrasensitive*: 13.40" in answer  # out-of-range values straight from the report
 
-    # 3. "list all the test" -> a list message grouped by category, never a wall of text
+    # 3. "list all the test" -> every test grouped by section, with a menu to open one
     o3 = await say(client, "list all the test")
     assert o3[0]["kind"] == "interactive" and o3[0]["ui"]["list"]["rows"]
     titles = [r["title"] for r in o3[0]["ui"]["list"]["rows"]]
-    assert "Vitamins (2)" in titles and len(titles) <= 10
+    assert "Vitamin B12" in titles and "_Vitamins_" in o3[0]["text"] and len(titles) <= 10
 
     # 4. tap Vitamins -> tap the Vitamin D row -> value card + explanation
     o4 = await say(client, "Vitamins (2)", type="interactive", reply_id="cat:Vitamins", reply_kind="list")
@@ -223,7 +223,7 @@ async def test_test_not_in_report_and_off_topic(fake_llm):
                                        "handoff": False, "language": "en", "used_tests": [], "can_answer": True,
                                        "answer_source": "none", "escalation_reason": "none"}
     off = await answer_message(PH, "who will win the cricket match today?")
-    assert [b[0] for b in off.buttons] == ["summary", "out_of_range", "talk_lab"] and off.escalation == "none"
+    assert off.buttons == [] and off.escalation == "none"  # a short reply needs no menu
     fake_llm.responder = lambda m, p: {"reply": "Vitamin D was not part of this report. Your blood count is in it.",
                                        "handoff": False, "language": "en", "used_tests": [], "can_answer": True,
                                        "answer_source": "patient_report", "escalation_reason": "missing_value"}

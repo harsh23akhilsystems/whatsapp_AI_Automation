@@ -27,7 +27,7 @@ async def test_merged_cholesterol_burst_matches_the_spec(fake_llm):
                                 "Triglycerides aur LDL Cholesterol bhi high hain, isliye doctor se jald baat kar lijiye."
                                 "\n\nKya madad karta hai:\n• Tala hua aur meetha kam karein\n• Roz 30 min walk\n"
                                 "• Oats, daal, sabziyan, fal zyada")
-    assert [b[0] for b in ans.buttons] == ["why:Total Cholesterol", "diet:lipid", "talk_lab"]
+    assert [b[0] for b in ans.buttons] == ["why:Total Cholesterol", "talk_lab"]  # diet tips are already in the answer
     assert not fake_llm.calls  # a lookup needs no AI
 
 

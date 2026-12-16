@@ -30,9 +30,9 @@ groups:
     names: [sugar, sugar test, sugar level, shugar, suger, diabetes, diabetic, madhumeh, blood sugar, 3 mahine ki sugar, teen mahine ki sugar, शुगर, शुगर लेवल, डायबिटीज, मधुमेह]
     label: {en: sugar, hinglish: sugar, hi: शुगर}
     tips_high:
-      en: [Cut sweets, sugary drinks and maida, Walk 30 minutes after meals, "Choose whole grains, dal and salads"]
-      hinglish: [Meetha, cold drink aur maida kam karein, Khane ke baad 30 min walk, "Saabut anaaj, daal aur salad zyada"]
-      hi: [मीठा, कोल्ड ड्रिंक और मैदा कम करें, खाने के बाद 30 मिनट टहलें, "साबुत अनाज, दाल और सलाद ज़्यादा लें"]
+      en: ["Cut sweets, sugary drinks and maida", Walk 30 minutes after meals, "Choose whole grains, dal and salads"]
+      hinglish: ["Meetha, cold drink aur maida kam karein", Khane ke baad 30 min walk, "Saabut anaaj, daal aur salad zyada"]
+      hi: ["मीठा, कोल्ड ड्रिंक और मैदा कम करें", खाने के बाद 30 मिनट टहलें, "साबुत अनाज, दाल और सलाद ज़्यादा लें"]
     tips_low:
       en: [Don't skip meals, Keep a small snack handy]
       hinglish: [Khana skip mat kijiye, Saath mein halka snack rakhiye]
@@ -58,7 +58,7 @@ groups:
       hinglish: [Sharab se door rahiye, Tala aur tel wala khana kam karein, Wazan control mein rakhiye]
       hi: [शराब से दूर रहें, तला और तेल वाला खाना कम करें, वज़न नियंत्रित रखें]
     tips_low:
-      en: [Eat enough protein (dal, eggs, paneer), Eat regular meals]
+      en: ["Eat enough protein (dal, eggs, paneer)", Eat regular meals]
       hinglish: ["Protein poora lijiye (daal, anda, paneer)", Samay par khana khaiye]
       hi: ["पूरा प्रोटीन लें (दाल, अंडा, पनीर)", समय पर खाना खाएँ]
   kidney:
@@ -94,7 +94,7 @@ groups:
       hinglish: [Paani poora piyiye, Doctor ki salah se follow up kijiye]
       hi: [पर्याप्त पानी पिएँ, डॉक्टर की सलाह से फ़ॉलो-अप करें]
     tips_low:
-      en: ["Eat iron-rich food: green leafy vegetables, dal, jaggery, dates", Have vitamin C (lemon, amla) with meals]
+      en: ["Eat iron-rich food: green leafy vegetables, dal, jaggery, dates", "Have vitamin C (lemon, amla) with meals"]
       hinglish: ["Iron wala khana: hari sabziyan, daal, gud, khajoor", Khane ke saath nimbu ya amla lijiye]
       hi: ["आयरन वाला खाना: हरी सब्ज़ियाँ, दाल, गुड़, खजूर", खाने के साथ नींबू या आँवला लें]
   vitamins:

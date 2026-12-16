@@ -5,16 +5,13 @@ ANSWER = {
     "properties": {
         "reply": {"type": "string"},
         "handoff": {"type": "boolean"},
-        "language": {"type": "string", "enum": ["en", "hi", "hinglish"]},
-        "used_tests": {"type": "array", "items": {"type": "string"}},
-        "can_answer": {"type": "boolean"},
         "answer_source": {"type": "string",
                           "enum": ["patient_report", "general_knowledge", "conversation", "none"]},
         "escalation_reason": {"type": "string", "enum": [
             "none", "missing_value", "unreadable_pages", "uncertain_value",
             "diagnosis", "medication", "symptoms", "clinical_judgement"]},
     },
-    "required": ["reply", "handoff", "language", "used_tests", "can_answer", "answer_source", "escalation_reason"],
+    "required": ["reply", "handoff", "answer_source", "escalation_reason"],
     "additionalProperties": False,
 }
 

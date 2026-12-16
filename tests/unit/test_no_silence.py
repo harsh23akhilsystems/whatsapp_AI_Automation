@@ -67,8 +67,8 @@ def test_overview_line_is_built_from_counts():
              {"test": "Triglycerides", "value": "531", "unit": "mg/dL", "reference_range": "< 150"},
              {"test": "TSH", "value": "13.4", "unit": "uIU/mL", "reference_range": "0.27 - 4.2"}]
     text = R.overview({"report_id": "R"}, [C.assess(r) for r in rows], "en").text
-    assert "9 tests: 🟢 6 normal" in text and "6 of 9 results are normal" in text
-    assert "*3 results outside the normal range:*" in text  # every one listed, none hidden behind "…and N more"
+    assert "*9 tests*: 🟢 6 normal, 🔴 3 need attention" in text
+    assert "3 results are outside the normal range, in Cholesterol / fats (2) and Thyroid (1):" in text  # every one listed, none hidden behind "…and N more"
     for name in ("Cholesterol Total", "Triglycerides", "TSH"):
         assert f"*{name}*" in text
     assert "look fine" not in text and "more" not in text
