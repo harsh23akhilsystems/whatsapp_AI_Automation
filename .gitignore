@@ -15,3 +15,4 @@ __pycache__/
 
 # OCR language file and embedding model (downloaded by scripts/setup_rag.py)
 data/
+evals/results/multi_report_*.json

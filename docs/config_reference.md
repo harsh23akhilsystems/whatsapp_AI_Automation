@@ -83,3 +83,15 @@ take priority (docs in README).
 `ALERT_WEBHOOK_URL` (Slack/Teams/Google Chat incoming webhook for staff alerts), `LOG_LEVEL`.
 Report reading: `REPORT_VISION`, `REPORT_VISION_MODEL`, `REPORT_OCR`, `VISION_*`, `EXTRACT_*`, `NATIVE_MIN_CHARS`,
 `REPORT_TEXT_MAX_CHARS`.
+
+## Several reports per patient (Postgres + pgvector)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | empty | The bot's restricted role. Empty = off, MongoDB only |
+| `DATABASE_ADMIN_URL` | empty | Owner role, read only by `scripts/setup_rag.py` |
+| `RAG_HASH_KEY` | empty | Key for phone hashes. Changing it makes stored reports unreachable |
+| `EMBED_MODEL`, `EMBED_DIM` | MiniLM multilingual, `384` | Local model; stored with each chunk. Another size needs a new database |
+| `RAG_MIN_SCORE` | `0.45` | Similarity below this counts as "not found" |
+| `RAG_CONTEXT_TOKENS` | `800` | Rows + comments + last 3 messages sent to the AI |
+| `PDF_TO_LLM` | `false` | `true` lets Claude read pictures of scanned pages |

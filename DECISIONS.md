@@ -205,3 +205,16 @@ Different questions sharing one keyword got the same reply ("2 min summary" / "2
   the full message (with the previous one) and picks the question type. Plain fact questions still need no AI.
 - It can't override emergency, medicine, diagnosis, doctor-contact or talk-to-the-lab; if it is down, the rules' guess is used.
 - A fixed reply is not sent twice for a differently worded question: the AI answers the new one (`repeat_avoided` event).
+
+## Several reports per patient (2026-12-16)
+- MongoDB keeps chats, PDFs and delivery. Postgres holds exact values (`test_results`) and searchable text (`report_chunks`).
+  If Postgres is off or down, the bot answers from MongoDB.
+- The bot's database role can't bypass row-level security; phone hash and patient id are set per transaction by the server.
+  Every query also filters by patient id. People sharing a phone are separate patients.
+- `file_hash` is unique per patient, not globally: the same PDF can belong to two phones, and a global rule would reveal that.
+- "Which report", trend, compare and values use fixed queries and templates (`app/rag/tools.py`, `answer.py`): no AI call.
+  Only "why / what was written" uses search + AI, with the lab's own words as the fallback.
+- Reranking is code (section, rare words, word overlap), not a model: no extra download, and comments are short.
+- `PDF_TO_LLM=false`: report pages never reach the AI. Low-quality scans are read less completely by local OCR than by
+  Claude; doubtful values are dropped, not guessed.
+- Measured on questions not used for tuning: 39 of 43 correct, 16 of 16 comments found (`evals/multi_report.py`).

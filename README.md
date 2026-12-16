@@ -283,6 +283,19 @@ curl -X POST -H "X-API-Key: $ADMIN_API_KEY" localhost:8001/admin/reports/RPT-xxx
 **Template.** See `docs/template_submission.md`. More docs: `docs/config_reference.md` (every setting),
 `docs/critical_values_for_pathologist.md` (for sign-off), `docs/incident_runbook.md` (what to do when…).
 
+## Several reports per patient
+
+"Pichli report se compare karo", "sugar ka 2 saal ka trend", "March wali report", "thyroid ke baare mein lab ne kya likha".
+
+```bash
+docker compose up -d postgres          # needs RAG_DB_PASSWORD in .env
+# set DATABASE_URL, DATABASE_ADMIN_URL and RAG_HASH_KEY in .env (see .env.example)
+python -m scripts.setup_rag            # tables, restricted role, local models; add --backfill to index stored reports
+```
+
+Code: `app/rag/` (`ingest` -> `tools` -> `answer`). Settings: `docs/config_reference.md`. Eval: `pytest -s tests/evals/test_multi_report.py`.
+Trends reach back only as far as `DATA_RETENTION_DAYS` keeps reports.
+
 ## Phase 3 at a glance
 
 - **Every message gets an outcome** (replied / merged / staff / ignored reaction / fallback); a watchdog alerts
