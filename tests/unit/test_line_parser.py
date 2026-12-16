@@ -33,3 +33,9 @@ def test_long_text_is_cut_at_sentences_with_overlap():
     parts = chunk.split(text)
     assert len(parts) > 3 and all(chunk.tokens(p) <= 300 for p in parts) and all(p.endswith(".") for p in parts)
     assert all(b.split(". ")[0] in a for a, b in zip(parts, parts[1:], strict=False))
+
+
+def test_headings_with_digits_start_a_section():
+    notes = chunk.sections("Comment (Blood Count):\nMild anaemia pattern is seen here.\nComment (Vitamin B12):\nB12 is at the lower end of the range.\n"
+                           "Sample taken at 10:30 in the morning by the nurse.")
+    assert [n.section for n in notes] == ["Blood count", "Vitamins"] and "10:30" in notes[1].text

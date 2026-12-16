@@ -28,7 +28,7 @@ _SPAN = re.compile(rf"(?<!after )(?<!every )(?<!next )(?<!har )(?<!in )(?<!agle 
 _FIRST = re.compile(rf"{_W}(?:sabse puran[ia]|sabse pehl[ia]|pehl[ia] {_REPORT}|first {_REPORT}|oldest|सबसे पुरानी|पहली){_E}")
 _PREVIOUS = re.compile(rf"{_W}(?:pichh?l[iae](?! (?:haft|din|raat|mahin|saal|kuch|week|night|\d))|previous|second last|puran[ia]|last time|earlier {_REPORT}|isse pehle|is se pehle|us se pehle|usse pehle|"
                        rf"pehle wal[ia]|old {_REPORT}|पिछली|पिछला|पिछले|पुरानी){_E}")
-_LATEST = re.compile(rf"{_W}(?:latest|newest|most recent|recent|last(?! (?:week|night|month|year|few|\d))|abhi wal[ia]|nayi|naya|new {_REPORT}|aakhri|akhri|current|aaj wal[ia]|"
+_LATEST = re.compile(rf"{_W}(?:latest|newest|most recent|recent|last(?! (?:week|night|month|year|few|\d))|abhi wal[ia]|nayi|naya|taa?za|new {_REPORT}|aakhri|akhri|current|aaj wal[ia]|"
                      rf"नई|नयी|ताज़ा|ताजा|आखिरी|आख़िरी){_E}")
 
 
@@ -97,6 +97,11 @@ def pick(ref: TimeRef, dates: list[date]) -> list[int]:
     return [i for i, d in enumerate(dates) if d in want]
 
 
+_HINDI_FILLER = re.compile(rf"{_W}(?:वाली|वाला|वाले|लिखा|लिखी|लिखे|डॉक्टर|डाक्टर|लैब|ने|की|का|के|को|में|से|पर|बारे|है|हैं|था|थी|थे|क्या|कुछ|कहा|बताया|"
+                           rf"टिप्पणी|सलाह|दी|बताओ|बताइए|दिखाओ|समझाओ|रिपोर्ट|मेरी|मेरे|मेरा){_E}")
+
+
 def words_left(text: str) -> list[str]:
+    """The words that carry a topic, once time words and question words are gone."""
     from app.understanding.coverage import FILLER
-    return [w for w in normalize(text, roman=True).split() if w not in FILLER and len(w) > 1]
+    return [w for w in normalize(_HINDI_FILLER.sub(" ", text), roman=True).split() if w not in FILLER and len(w) > 1]

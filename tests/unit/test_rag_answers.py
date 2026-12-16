@@ -148,3 +148,12 @@ def test_units():
     g = code_of("Fasting Blood Sugar")
     assert round(to_unit(g, 6.6, "mmol/L", "mg/dL"), 1) == 118.9 and round(to_unit(g, 118.9, "mg/dL", "mmol/L"), 1) == 6.6
     assert to_unit(g, 6.6, "U/L", "mg/dL") is None and C.to_number("6.6") == 6.6
+
+
+@pytest.mark.parametrize("text,yes", [
+    ("triglycerides pichli report se kitna badha", True), ("compare karo", True), ("is this better than my last report", True),
+    ("dawai se kam hoga kya", False), ("sugar kis cheez se badhti hai", False), ("vitamin d 30 se kam hai kya", False),
+    ("what is the difference between hdl and ldl", False)])
+def test_what_counts_as_a_comparison(text, yes):
+    from app.rag.answer import COMPARE_RE
+    assert bool(COMPARE_RE.search(text)) is yes

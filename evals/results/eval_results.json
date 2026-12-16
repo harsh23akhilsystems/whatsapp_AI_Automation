@@ -1,8 +1,8 @@
 {
  "accuracy": 0.9972451790633609,
  "n": 363,
- "p50_ms": 20.1,
- "p95_ms": 34.3,
+ "p50_ms": 5.9,
+ "p95_ms": 8.6,
  "failures": [
   {
    "id": "route-172",
@@ -14,7 +14,7 @@
    "ok": false,
    "ok_intent": false,
    "ok_content": true,
-   "ms": 24.5
+   "ms": 6.7
   }
  ]
 }

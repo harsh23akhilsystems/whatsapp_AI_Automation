@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -19,20 +20,21 @@ from app.reports import catalog as C
 
 WRITTEN_RE = re.compile(r"\b(?:kya|kuch)\s+(?:likh\w+|kaha|bola)|\blikh[aie]\b|लिखा", re.I)  # "thyroid ke baare mein kya likha"
 NOTE_RE = re.compile(
-    r"\b(?:doctor|dr|lab|pathologist)\s+ne\b.*\b(?:likh\w+|kaha|bola|bataya|note)|\b(?:kya|kuch) note\b|\b(?:doctor|dr|lab|pathologist|report)(?:'?s)?\s+(?:ne\s+)?(?:comments?|notes?|remarks?|"
+    r"\b(?:doctor|dr|lab|pathologist)\s+(?:\w+\s+)?ne\b.*\b(?:likh\w+|kaha|bola|bataya|note)|\b(?:kya|kuch) note\b|\b(?:doctor|dr|lab|pathologist|report)(?:'?s)?\s+(?:ne\s+)?(?:comments?|notes?|remarks?|"
     r"advice|said|say|says|wrote|write|suggest\w*|advise\w*|salah)|\b(?:comments?|remarks?|interpretation|impression|notes?)\b|"
     r"what (?:did|does|has) (?:the |my )?(?:doctor|lab|pathologist|report)\b.*\b(?:note|say|write|written|comment|mention|suggest|advise)|"
     r"(?:डॉक्टर|लैब) ने .*(?:लिखा|कहा|बताया)|टिप्पणी|सलाह दी", re.I)
-COMPARE_RE = re.compile(r"\bcompar\w*|\bcomparison\b|\btulna\b|\bpehle se\b|\bbadla\b|\bchanged\b|"
+COMPARE_RE = re.compile(r"\bcompar\w*|\bcomparison\b|\btulna\b|\bpehle se\b|\bbadla\b|\breport se kais[aie]\b|(?:report|result|baar|last|time|pichh?l\w+) se (?:kitn\w+ )?(?:badh|ghat|gir|kam|zyada|jyada|upar|neeche)\w*|\bchanged\b|"
                         r"\b(?:improve|better|behtar|theek|kam|zyada|jyada|badh|increase|decrease)d?\s+(?:hua|hui|ho gaya|ho gayi|hue|since)\b|"
-                        r"\b(?:vs|versus|difference|fark|farak|फ़र्क|फर्क)\b.*(?:report|रिपोर्ट|last|previous|pichl|पिछ)|"
-                        r"(?:report|रिपोर्ट|last|previous|pichl|पिछ).*\b(?:vs|versus|difference|fark|farak|फ़र्क|फर्क)\b|तुलना|बदला|पहले से", re.I)
+                        r"\b(?:vs|versus|difference|fark|farak|better|worse|फ़र्क|फर्क)\b.*(?:report|रिपोर्ट|last|previous|pichl|पिछ)|"
+                        r"(?:report|रिपोर्ट|last|previous|pichl|पिछ).*\b(?:vs|versus|difference|fark|farak|better|worse|फ़र्क|फर्क)\b|तुलना|बदला|पहले से", re.I)
 TREND_RE = re.compile(r"\btrend\b|\bgraph\b|(?<!family )(?<!medical )\bhistory\b|\bover time\b|\bprogress\b|\b(?:badh|ghat|gir|bad)\s+rah[aie]\b|\bgoing (?:up|down)\b|"
                       r"\bhar report\b|ट्रेंड|बढ़ रह|घट रह", re.I)
 
 
 # taking or stopping something is a medicine question, whoever wrote it down: the normal flow (with its safety rules) answers
 TAKE_RE = re.compile(r"\b(?:lun|lu|loon|le lun|leni|lena|khaun?|khana|khani|band kar\w*|dose|tablet|take|stop taking|start taking)\b|लूँ|लूं|खाऊँ|खाऊं|दवा", re.I)
+MIXED_SECTIONS = {"Vitamins", "Electrolytes", "Hormones", "Inflammation"}  # tests that have nothing to do with each other
 _REPORT_WORD = re.compile(r"report|result|test|checkup|\bwal[ia]\b|रिपोर्ट|जाँच|जांच|वाली", re.I)
 
 
@@ -122,6 +124,9 @@ async def _other_report(ctx: TurnContext, s: tools.Scope, ref: timewords.TimeRef
 async def _about(ctx: TurnContext, s: tools.Scope, r: tools.Report, question: str) -> Reply | TurnContext:
     """Move the turn to report `r` (older ones stay available for "previous value")."""
     from app.ai import answer as A
+    from app.understanding.understanding_service import quick_intent
+    if quick_intent(question) == "test_prep":  # "pichli report mein fasting sugar": the value, not how to prepare for it
+        question += " value"
     older = [x for x in s.reports if x.report_date < r.report_date][:2]
     docs = await asyncio.to_thread(_documents, ctx.phone, [r, *older])
     reports = await asyncio.to_thread(load, s, docs)
@@ -176,8 +181,8 @@ async def _picked(ctx: TurnContext, s: tools.Scope) -> Reply | TurnContext | Non
 
 # ------------------------------------------------------------------ what the question is about
 
-async def subject(ctx: TurnContext, s: tools.Scope, text: str) -> tuple[list[dict], str]:
-    """(tests named in the question, group) looked up over ALL the patient's reports, not only the open one."""
+async def subject(ctx: TurnContext, s: tools.Scope, text: str) -> tuple[list[dict], Callable[[str], set[str]]]:
+    """(tests named in the question, how to find test names in any text) looked up over ALL the patient's reports, not only the open one."""
     from app.reports.report_repository import MongoReportRepository
     from app.understanding.normalizer import normalize
     from app.understanding.understanding_service import PRONOUNS, get_service
@@ -188,10 +193,14 @@ async def subject(ctx: TurnContext, s: tools.Scope, text: str) -> tuple[list[dic
     repo = MongoReportRepository()
     tests = repo.assessed({"report_id": "all:" + ",".join(str(r.id) for r in s.reports),
                            "structured": {"tests": list(newest.values())}}, [])
-    names, group = get_service().find_tests(text, repo.index(tests))
+    idx = repo.index(tests)
+
+    def named(t: str) -> set[str]:
+        return set(get_service().find_tests(t, idx)[0])
+    names = list(named(text))
     if not names and set(normalize(text, roman=True).split()) & (PRONOUNS - {"is"}):
         names = ctx.focus.get("tests", [])
-    return [t for t in tests if t["test"] in names], group
+    return [t for t in tests if t["test"] in names], named
 
 
 def _code(t: dict) -> str:
@@ -359,38 +368,54 @@ async def notes(ctx: TurnContext) -> Reply:
     chosen = tools.get_report_by_date(s, ctx.text) if ref and ref.kind != "span" else []
     if ref and ref.kind != "span" and not chosen:
         return await _ask_which(ctx, s, [], ref)
-    tests, _ = await subject(ctx, s, timewords.without(ctx.text, ref) if ref else ctx.text)
+    tests, named = await subject(ctx, s, timewords.without(ctx.text, ref) if ref else ctx.text)
     if not tests and not tools.topic_words(timewords.without(ctx.text, ref) if ref else ctx.text):
         # "what did the doctor note?": no topic, so the comments of the newest report that has any
-        found = await asyncio.to_thread(_all_notes, s, [r.id for r in chosen or s.reports])
-        if re.search(r"doctor|\bdr\b|डॉक्टर", ctx.text, re.I):  # the doctor's own note first, if there is one
-            found = sorted(found, key=lambda x: (-x["report_date"].toordinal(), x["section"] != DOCTOR))
+        doctor = bool(re.search(r"doctor|\bdr\b|डॉक्टर", ctx.text, re.I))
+        found = await asyncio.to_thread(_all_notes, s, [r.id for r in chosen or s.reports], doctor)
     else:
         found = await asyncio.to_thread(lambda: tools.search_reports(
             s, ctx.text, [r.id for r in chosen] or None, sections={C.category_of(t["test"]) for t in tests},
             terms=[t["test"] for t in tests], kind="note"))
+    if tests:
+        in_section = {C.category_of(t["test"]) for t in tests}
+        asked = {t["test"] for t in tests}
+        found = [x for x in found if x["section"] in in_section] or found
+        # the comment on vitamin D is no answer about B12, though both are "Vitamins"
+        found = [x for x in found if x["section"] not in MIXED_SECTIONS or named(body(x)) & asked or not named(body(x))]
+        # "weight gain": the comment that says so, not just any comment on thyroid
+        literal = {w for w in tools.topic_words(ctx.text) if len(w) > 3 and not named(w)}
+        best = max((len(literal & tools._words(body(x))) for x in found), default=0)
+        found = [x for x in found if len(literal & tools._words(body(x))) == best] if best > 1 else found
     if not found:
         days = ", ".join(d(r.report_date) for r in (chosen or s.reports)[:4])
         return Reply(c.tr(ctx.lang, f"I couldn't find any comment about that in your reports ({days}).",
                           f"आपकी रिपोर्ट ({days}) में इसके बारे में कोई टिप्पणी नहीं मिली।",
-                          f"Aapki reports ({days}) mein iske baare mein koi comment nahi mila."), intent="report_notes", events=["notes:none"])
-    newest = max(x["report_date"] for x in found)
+                          f"Aapki reports ({days}) mein iske baare mein koi comment nahi mila."), intent="report_notes", events=["notes:none"],
+                     report_date=d((chosen or s.reports)[0].report_date))
+    # a section ("thyroid") is commented in every report: the newest counts. Otherwise the best match decides.
+    newest = max(x["report_date"] for x in found) if tests else found[0]["report_date"]
     found = [x for x in found if x["report_date"] == newest][:3]
+    loose = not tests and not any(x.get("rare", 1) for x in found)  # close in meaning, but none of the patient's words is in it
     from app.handlers import _llm
-    gen = await _llm.generate(ctx, ctx.text, focus=[t for t in (ctx.test(t["test"]) for t in tests) if t][:4], intent="report_notes", chunks=found,
-                              task=f"Say in simple words what the lab or doctor wrote in the {d(newest)} report (REPORT TEXT). Say it is the "
+    gen = None if loose else await _llm.generate(
+        ctx, ctx.text, focus=[t for t in (ctx.test(t["test"]) for t in tests) if t][:4], intent="report_notes", chunks=found,
+        task=f"Say in simple words what the lab or doctor wrote in the {d(newest)} report (REPORT TEXT). Say it is the "
                                    "report's comment. Add nothing that is not written there.")
     if gen and gen.text and gen.source != "none":
         gen.report_date = d(newest)
         return gen
-    return Reply(quote(found, newest, ctx.lang), intent="report_notes", events=(gen.events if gen else ["llm_error"]) + ["notes:quoted"],
+    closest = c.tr(ctx.lang, "I found no comment that mentions exactly that. The closest one:\n\n", "ठीक इसी बारे में कोई टिप्पणी नहीं मिली। सबसे मिलती-जुलती:\n\n",
+                   "Exactly iske baare mein koi comment nahi mila. Sabse milta-julta:\n\n") if loose else ""
+    return Reply(closest + quote(found, newest, ctx.lang), intent="report_notes", events=(gen.events if gen else []) + ["notes:closest" if loose else "notes:quoted"],
                  report_date=d(newest))
 
 
-def _all_notes(s: tools.Scope, ids: list[int]) -> list[dict]:
+def _all_notes(s: tools.Scope, ids: list[int], doctor: bool) -> list[dict]:
+    """Newest report first; when asked about the doctor, the doctor's own note comes before the lab's comments."""
     with store.session(s.phone, s.patient_id) as conn:
         return conn.execute("SELECT report_id, report_date, kind, section, page, content, 1.0 AS score FROM report_chunks WHERE patient_id = %s "
-                            "AND kind = 'note' AND report_id = ANY(%s) ORDER BY report_date DESC, chunk_index LIMIT 8", (s.patient_id, ids)).fetchall()
+                            "AND kind = 'note' AND report_id = ANY(%s) ORDER BY report_date DESC, (%s AND section <> %s), chunk_index LIMIT 5", (s.patient_id, ids, doctor, DOCTOR)).fetchall()
 
 
 def body(chunk: dict) -> str:

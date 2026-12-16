@@ -150,12 +150,22 @@ def search_reports(s: Scope, query: str, report_ids: list[int] | None = None, *,
     for ranked in (dense, sparse):
         for rank, r in enumerate(ranked):
             merged.setdefault(r["id"], {**r, "rrf": 0.0})["rrf"] += 1 / (RRF_K + rank + 1)
+    topic = topic_words(query)
+    for r in merged.values():  # a word of the question that only one or two comments have ("potassium") settles it
+        mine = _words(r["content"])
+        r["rare"] = sum(1 for w in topic if w in mine and sum(w in _words(o["content"]) for o in merged.values()) <= 2)
     keyword_ids = {r["id"] for r in sparse}
     best = sorted(merged.values(), key=lambda r: -_rerank(r, sections, words))[:k]
     out = [r for r in best if _relevant(r, sections, keyword_ids)]
+    if not sections and any(r["rare"] for r in out):
+        out = [r for r in out if r["rare"]]
     s.log["scores"] += [round(r["score"], 3) for r in best]
     s.note("search_reports", t0)
     return out
+
+
+def _words(text: str) -> set[str]:
+    return {w.lower() for w in _WORD.findall(text)}
 
 
 def topic_words(question: str) -> list[str]:
@@ -168,17 +178,17 @@ def _rerank(r: dict, sections: set[str] | None, words: list[str]) -> float:
     """RRF order, moved by what the words alone don't show: the right section, how many question words it has."""
     text = r["content"].lower()
     share = sum(w in text for w in words) / len(words) if words else 0.0
-    return r["rrf"] * 10 + 0.35 * r["score"] + 0.25 * share + (0.3 if sections and r["section"] in sections else 0.0)
+    return r["rrf"] * 10 + 0.35 * r["score"] + 0.25 * share + 0.3 * min(r["rare"], 2) + (0.3 if sections and r["section"] in sections else 0.0)
 
 
 def _relevant(r: dict, sections: set[str] | None, keyword_ids: set[int]) -> bool:
     """Named section: it must be that section, or share its words. Otherwise the meaning must be close enough."""
     if sections:
         return r["section"] in sections or (r["id"] in keyword_ids and r["score"] >= settings.rag_min_score)
-    return r["score"] >= settings.rag_min_score
+    return r["score"] >= settings.rag_min_score or r["rare"] > 0
 
 
-_STOP = set("""ne de di do kuch anything something written comment remark remarks advice advise advised suggest suggested suggestion
+_STOP = set("""sahab sir madam ne de di do kiya kiye kari kuch anything something written comment remark remarks advice advise advised suggest suggested suggestion
 mention mentioned pathologist dr tippani salah there any wrote in of to is it se ho tha thi the and for are was what did does has have how why with from that this about your you my me tell show give please report reports
 result results test tests value values lab doctor doctors note notes comment comments said say says wrote write written kya hai hain
 ka ki ke ko se mein me par pe ye yeh wo woh mera meri mere mujhe batao bataiye likha likhi likhe kaha bola aur bhi kyun kaise kab

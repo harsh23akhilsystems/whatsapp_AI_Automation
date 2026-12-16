@@ -54,7 +54,7 @@ def is_boilerplate(text: str) -> bool:
 def _heading(line: str) -> tuple[str, str] | None:
     """("Thyroid", rest of the line) if the line starts a section: "THYROID PROFILE", "Comment (Lipid): High TG..." """
     s = line.strip(" *#_-\t")
-    m = re.match(r"^([A-Za-z][A-Za-z /&()'’\-]{2,48}?)\s*:\s*(.*)$", s)
+    m = re.match(r"^([A-Za-z][A-Za-z0-9 /&()'’\-]{2,48}?)\s*:(?!\d)\s*(.*)$", s)
     head, rest = (m[1], m[2]) if m else (s, "")
     words = head.split()
     if not words or len(words) > 7 or (not m and (re.search(r"\d|[.,;]$", head) or not (head.isupper() or head.istitle()))):
