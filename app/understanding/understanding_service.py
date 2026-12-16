@@ -71,6 +71,10 @@ class UnderstandingService:
         refers = any(q.from_context for q in questions)
         return Understanding(ctx.lang, ctx.script_name, questions, refers)
 
+    def find_tests(self, text: str, idx: TestIndex) -> tuple[list[str], str]:
+        """Only the tests (and panel) named in a text."""
+        return self._targets(self._segment(text, idx).matches, idx)
+
     # ------------------------------------------------------------- steps
     def _tap(self, iid: str, ctx: TurnContext, idx: TestIndex) -> Question | None:
         if iid in TAPS:

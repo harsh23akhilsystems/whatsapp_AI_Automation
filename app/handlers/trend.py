@@ -18,6 +18,9 @@ class Trend(IntentHandler):
     priority = 55
 
     async def handle(self, ctx: TurnContext, q: Question) -> Reply:
+        if ctx.extra.get("scope"):  # all of the patient's reports, not only the last three
+            from app.rag.answer import changes
+            return await changes(ctx, q.tests)
         asked = c.tests_of(ctx, q.tests)
         pool = asked or ctx.tests
         with_prev = [t for t in pool if t.get("previous")]

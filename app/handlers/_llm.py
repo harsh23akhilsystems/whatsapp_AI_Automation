@@ -65,12 +65,22 @@ def _retry(messages: list[dict], data: dict, note: str) -> list[dict]:
 
 
 async def generate(ctx: TurnContext, question: str, *, focus: list[dict], task: str = "",
-                   cards: bool = False, intent: str = "open_question") -> Reply | None:
+                   cards: bool = False, intent: str = "open_question", chunks: list[dict] | None = None) -> Reply | None:
     system = A.load_system_prompt()
     data_block = A.report_block(ctx.report, focus, ctx.tests)
-    hist = await asyncio.to_thread(memory.history, ctx.phone, settings.history_turns, ctx.inbound_id)
+    multi = bool(ctx.extra.get("scope"))
+    turns = min(settings.history_turns, 3) if multi else settings.history_turns
+    hist = await asyncio.to_thread(memory.history, ctx.phone, turns, ctx.inbound_id)
     notes = kb_notes(focus or A.prompt_tests([], ctx.tests)[:2])
     turn = _user_turn(ctx, question, focus if cards else [], task, notes, data_block)
+    if multi:
+        from app.rag import answer as RA
+        from app.rag.chunk import tokens
+        if chunks is None:
+            chunks = await RA.context_chunks(ctx, question, focus)
+        used = tokens(turn) + sum(tokens(m["content"]) for m in hist)
+        extra = RA.fit(chunks, settings.rag_context_tokens - used - 30)
+        turn += f"\n{extra}" if extra else ""
     messages = [{"role": "system", "content": system}, *hist, {"role": "user", "content": turn}]
     allowed = A.allowed_numbers([ctx.report, *ctx.older], ctx.recent_texts + [ctx.text]) | \
         G.numbers_in(A._report_json(ctx.report, ctx.tests)) | G.numbers_in(notes + "\n" + task)

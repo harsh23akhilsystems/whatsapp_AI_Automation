@@ -53,6 +53,7 @@ class Answer:
     intent: str = ""
     disclaimer_report: str | None = None
     population_note: str = ""                        # "<report_id>:child|pregnancy" once shown
+    rag: dict = field(default_factory=dict)          # tools, scores, timings of the multi-report store (log only)
     tokens: dict[str, int] = field(default_factory=dict)  # AI tokens this reply used (empty/0 = built by code)
 
 
@@ -351,7 +352,21 @@ async def _answer(phone: str, text: str, *, inbound_id: int | None = None, inter
     early = await _before_report(phone, text, interactive_id, lang, reports, must_pick=must_pick)
     if early is not None:
         return early
+    from app.rag import answer as rag
+    scope, reports = await asyncio.to_thread(rag.attach, phone, reports)
     ctx = await _context(phone, text, interactive_id, lang, inbound_id, reports, recent)
+    if scope:
+        ctx.extra["scope"] = scope
+        from app.understanding.understanding_service import SAFETY_INTENTS, detect, get_service
+        if not {h.name for h in detect(text, get_service().specs)} & SAFETY_INTENTS:
+            routed = await rag.route(ctx)
+            if isinstance(routed, TurnContext):
+                ctx = routed  # the same question, about another report
+            elif routed is not None:
+                from app.domain.models import Question, Understanding
+                und = Understanding(lang, ctx.script_name, [Question(routed.intent, routed.used_tests, raw=text)])
+                await asyncio.to_thread(_save_focus, phone, und, [routed], ctx)
+                return _to_answer(phone, ctx, routed)
     from app.handlers.registry import get
     from app.understanding.understanding_service import get_service
     und = await get_service().understand(ctx)
@@ -531,11 +546,27 @@ def useful_buttons(r, tapped: str = "") -> list:  # noqa: ANN001
     return [b for b in r.buttons if b[0] != tapped and b[0].partition(":")[0] not in done][:3]
 
 
+NO_DATE = {"greeting_thanks", "off_topic", "talk_to_human", "erase_request", "lab_services", "doctor_contact", "clarify", "emergency",
+           "medicine_question", "diagnosis_question", "report_info", "get_report"}
+
+
+def _dated(ctx: TurnContext, r) -> str:  # noqa: ANN001
+    """With several reports in play, every answer about results names its report."""
+    if not ctx.extra.get("scope") or set(r.intent.split("+")) & NO_DATE or not r.text.strip() or (r.from_llm and r.source == "none"):
+        return r.text
+    day = r.report_date or R.full_date(ctx.report.get("report_date"))
+    if not day or day in r.text:
+        return r.text
+    return r.text + "\n\n" + _t(ctx.lang, f"📅 {day} report", f"📅 {day} की रिपोर्ट", f"📅 {day} ki report")
+
+
 def _to_answer(phone: str, ctx: TurnContext, r) -> Answer:  # noqa: ANN001
     lang = "other" if ctx.script_name else ctx.lang
+    r.text = _dated(ctx, r)
     ans = Answer(r.text, r.handoff, lang, r.used_tests, r.events, escalation=r.escalation,
                  escalation_reason=r.escalation_reason, buttons=useful_buttons(r, ctx.interactive_id), list_button=r.list_button,
-                 sections=r.sections, send_pdf=r.send_pdf, silent=r.silent, intent=r.intent)
+                 sections=r.sections, send_pdf=r.send_pdf, silent=r.silent, intent=r.intent,
+                 rag=dict(ctx.extra["scope"].log) if ctx.extra.get("scope") else {})
     if r.send_pdf and not r.text:
         return ans
     if not r.text.strip():

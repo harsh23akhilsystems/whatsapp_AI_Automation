@@ -190,9 +190,11 @@ async def deliver(phone: str, ans, text: str, after_ready: bool = False) -> None
             "events": ans.events, "intent": ans.intent, "after_ready": after_ready,
             "disclaimer": "disclaimer" in ans.events and last, "disclaimer_report": ans.disclaimer_report if last else None,
             "buttons": [b[0] for b in out.buttons], "outbox_id": res.outbox_id,
-            "population_note": ans.population_note if last else "", "tokens": ans.tokens if last else {},
+            "population_note": ans.population_note if last else "", "tokens": ans.tokens if last else {}, "rag": ans.rag if last else {},
             "prompt_version": settings.prompt_version, "kb_version": kb_version()})
     tk = ans.tokens or {}
+    if ans.rag:
+        log.info("reports store: tools=%s scores=%s took=%dms", ",".join(ans.rag["tools"]), ans.rag["scores"], ans.rag["ms"])
     log.info("replied to %s (intent=%s, parts=%d, tokens=%d [in %d, out %d, cached %d, calls %d], events=%s)",
              mask_phone(phone), ans.intent or "-", len(parts), tk.get("input", 0) + tk.get("output", 0),
              tk.get("input", 0), tk.get("output", 0), tk.get("cached", 0), tk.get("calls", 0),

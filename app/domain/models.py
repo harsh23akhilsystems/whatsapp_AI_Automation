@@ -52,6 +52,7 @@ class Reply:
     send_pdf: str | None = None
     silent: bool = False
     source: str = ""                 # LLM answer_source (none = off-topic)
+    report_date: str = ""            # the report this answer is about, if not the open one ("12 Dec 2026")
 
 
 @dataclass
