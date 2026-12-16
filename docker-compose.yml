@@ -10,3 +10,17 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
+  postgres:  # report values + searchable report text (app/rag); start alone: docker compose up -d postgres
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: labbot_owner
+      POSTGRES_DB: labbot
+      POSTGRES_PASSWORD: ${RAG_DB_PASSWORD:?set RAG_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"  # this machine only
+    volumes:
+      - labbot_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  labbot_pg:

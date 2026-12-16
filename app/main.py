@@ -36,6 +36,9 @@ async def lifespan(app: FastAPI):
     resumed = pipeline.resume_unfinished()  # reports left half-read by a restart
     if resumed:
         log.info("re-reading %d report(s) left unfinished by the last shutdown", resumed)
+    from app.rag import ingest as rag_ingest
+    from app.rag import store as rag_store
+    indexing = asyncio.create_task(rag_ingest.start()) if rag_store.enabled() else None
     log.info("WHATSAPP_MODE=%s | Claude model=%s (key %s) | MongoDB db=%s | live allowed=%s",
              settings.whatsapp_mode, settings.llm_model, "set" if settings.llm_enabled else "MISSING",
              settings.mongodb_db, [mask_phone(n) for n in settings.live_allowed_numbers])
@@ -54,6 +57,8 @@ async def lifespan(app: FastAPI):
     yield
     task.cancel()
     watch.cancel()
+    if indexing:
+        indexing.cancel()
     from app.infra.http import close_all
     from app.infra.queue import get_queue
     try:
@@ -61,6 +66,7 @@ async def lifespan(app: FastAPI):
     except TimeoutError:
         log.warning("shutdown: some turns unfinished; they are re-queued at the next start")
     await close_all()
+    rag_store.close()
     for t in list(pipeline._TASKS):  # unfinished ones stay "processing" and resume on next start
         t.cancel()
 

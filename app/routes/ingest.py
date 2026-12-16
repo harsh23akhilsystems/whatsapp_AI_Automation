@@ -200,6 +200,8 @@ async def ingest(request: Request, x_api_key: str | None = Header(default=None))
         pipeline.schedule(report_id)
         delivery_status = "after_processing"
     else:
+        from app.rag.ingest import index_safely
+        await index_safely(report_id)
         delivery_status = await deliver_on_ready(report_id)
     log.info("ingested %s for %s (parse=%s, extraction=%s, delivery=%s)", report_id, mask_phone(phone), status,
              extraction.get("status"), delivery_status)

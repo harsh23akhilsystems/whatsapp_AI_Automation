@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from app import db
 from app.config import settings
@@ -18,6 +18,12 @@ def cleanup(days: int | None = None) -> dict:
     old = {"created_at": {"$lt": cutoff}}
     counts: dict[str, int] = {}
     counts["reports"] = db.col("reports").delete_many(old).deleted_count  # the PDF is inside the document
+    from app.rag import store
+    if store.enabled():
+        try:
+            counts["search_reports"] = store.purge(cutoff.replace(tzinfo=UTC))
+        except Exception as e:  # noqa: BLE001 - tried again tomorrow
+            log.error("retention cleanup of the Postgres store failed: %s", type(e).__name__)
     for name in ("messages", "outbox", "processed_ids", "handoffs", "ai_usage", "error_log"):
         counts[name] = db.col(name).delete_many(old).deleted_count
     # patients with no reports and no messages left

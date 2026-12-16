@@ -43,6 +43,9 @@ def confirm_prompt(lang: str) -> tuple[str, list[tuple[str, str]]]:
 
 def erase(phone: str, actor: str = "patient") -> dict:
     now = db.utcnow()
+    from app.rag import store
+    if store.enabled():
+        store.erase_phone(phone)  # first: if Postgres is down this fails loudly, and nothing is reported as deleted
     counts = {
         "messages": db.col("messages").delete_many({"phone": phone}).deleted_count,
         "reports": db.col("reports").update_many(

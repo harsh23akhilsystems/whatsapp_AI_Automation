@@ -142,3 +142,60 @@ def docs(collection: str, query: dict | None = None) -> list:
 def doc(collection: str, _id) -> object | None:  # noqa: ANN001
     found = docs(collection, {"_id": _id})
     return found[0] if found else None
+
+
+# ----------------------------------------------------------- Postgres (multi-report store) ---
+
+def _pg_admin_url() -> str:
+    """RAG_TEST_ADMIN_URL, or the local docker compose database (its own `labbot_test` database, never `labbot`)."""
+    import os
+    from pathlib import Path
+    url = os.environ.get("RAG_TEST_ADMIN_URL", "")
+    env = Path(__file__).resolve().parent.parent / ".env"
+    if not url and env.exists():
+        pw = next((x.split("=", 1)[1].strip() for x in env.read_text().splitlines() if x.startswith("RAG_DB_PASSWORD=")), "")
+        url = f"postgresql://labbot_owner:{pw}@127.0.0.1:5433/labbot_test" if pw else ""
+    return url
+
+
+class _PgUrls:
+    """No repr: a failing test must not print the database password."""
+    def __init__(self, admin: str, app: str) -> None:
+        self.admin, self.app = admin, app
+
+
+@pytest.fixture(scope="session")
+def pg_url():
+    import os
+
+    import psycopg
+
+    from app.rag import store
+    admin = _pg_admin_url()
+    try:
+        psycopg.connect(admin, connect_timeout=3).close()
+    except Exception as e:  # noqa: BLE001
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"no test Postgres ({type(e).__name__}): docker compose up -d postgres")
+    app_url = admin.replace(admin.split("//")[1].split("@")[0], "labbot_test_app:test-only")
+    store.apply_schema(admin, app_url)
+    return _PgUrls(admin, app_url)
+
+
+@pytest.fixture
+def rag(pg_url, monkeypatch):
+    """The store switched on, empty, with the test embedder. Returns a function that connects as the owner (it can look past row-level security)."""
+    import psycopg
+
+    from app.rag import store, tools
+    admin, app_url = pg_url.admin, pg_url.app
+    with psycopg.connect(admin, autocommit=True) as c:
+        c.execute("TRUNCATE patients RESTART IDENTITY CASCADE")
+    for k, v in {"DATABASE_URL": app_url, "RAG_HASH_KEY": "test-key", "EMBED_MODEL": os.environ.get("RAG_TEST_MODEL", "hash"),
+                 "RAG_MIN_SCORE": os.environ.get("RAG_TEST_MIN_SCORE", "0.12")}.items():
+        monkeypatch.setenv(k, v)
+    reload_settings()
+    monkeypatch.setattr(tools, "today", lambda: __import__("datetime").date(2026, 12, 16))
+    yield lambda: psycopg.connect(admin)
+    store.close()
