@@ -149,8 +149,8 @@ def analyse_pdf(pdf_bytes: bytes) -> list[_Page]:
                 area = float(p.width * p.height) or 1.0
                 pg.image_cover = min(1.0, sum(max(0.0, (im["x1"] - im["x0"]) * (im["bottom"] - im["top"]))
                                               for im in p.images) / area)
-                # a page with one short typed comment is not a scan: no picture, chart or text drawn as outlines
-                short_note = not p.images and len(p.curves) + len(p.rects) + len(p.lines) < 6
+                # a page with one short typed comment (a typed sentence, no picture) is not a scan or a chart
+                short_note = not p.images and any(len(re.findall(r"[^\W\d_]{2,}", ln)) >= 6 for ln in raw.splitlines())
                 pg.has_ink = bool(raw.strip() or p.images or p.rects or p.lines or p.curves)
             except Exception as e:  # one bad page must not lose the others  # noqa: BLE001
                 log.warning("page %d: native read failed (%s)", i, type(e).__name__)
