@@ -28,6 +28,7 @@ import base64
 import hashlib
 import io
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -43,6 +44,7 @@ from app.ai import schemas
 from app.ai.llm import LLMError, get_llm
 from app.config import BASE_DIR, settings
 from app.reports.extract import _squash, code_summary, compute_flag, rule_based_parse
+from app.reports.line_parser import merge_ocr_passes, parse_text
 
 log = logging.getLogger("labbot.pipeline")
 
@@ -147,15 +149,17 @@ def analyse_pdf(pdf_bytes: bytes) -> list[_Page]:
                 area = float(p.width * p.height) or 1.0
                 pg.image_cover = min(1.0, sum(max(0.0, (im["x1"] - im["x0"]) * (im["bottom"] - im["top"]))
                                               for im in p.images) / area)
+                # a page with one short typed comment is not a scan: no picture, chart or text drawn as outlines
+                short_note = not p.images and len(p.curves) + len(p.rects) + len(p.lines) < 6
                 pg.has_ink = bool(raw.strip() or p.images or p.rects or p.lines or p.curves)
             except Exception as e:  # one bad page must not lose the others  # noqa: BLE001
                 log.warning("page %d: native read failed (%s)", i, type(e).__name__)
-                raw, pg.has_ink, pg.image_cover = "", True, 1.0
+                raw, pg.has_ink, pg.image_cover, short_note = "", True, 1.0, False
             pg.text = PAGE_STAMP_RE.sub("", raw).strip()
             pg.useful = sum(ch.isalnum() for ch in pg.text)
             if not pg.has_ink:
                 pg.kind = "blank"
-            elif pg.useful < settings.native_min_chars or (pg.image_cover >= 0.6 and pg.useful < 400):
+            elif pg.useful < (20 if short_note else settings.native_min_chars) or (pg.image_cover >= 0.6 and pg.useful < 400):
                 pg.kind = "visual"
             pages.append(pg)
     except PdfUnreadable:
@@ -200,6 +204,12 @@ def render_pages(pdf_bytes: bytes, page_nos: list[int], max_edge: int) -> dict[i
 # ------------------------------------------------------------------- OCR ---
 
 _OCR_OK: bool | None = None
+OCR_EDGES = (3508, 2600)  # every scanned page is read at two sizes; see merge_ocr_passes
+
+
+def _tessdata() -> list[str]:
+    d = settings.tessdata_dir
+    return ["--tessdata-dir", d] if d else []
 
 
 def ocr_available() -> bool:
@@ -211,7 +221,7 @@ def ocr_available() -> bool:
         exe = shutil.which("tesseract")
         if exe:
             try:
-                langs = subprocess.run([exe, "--list-langs"], capture_output=True, text=True, timeout=10)
+                langs = subprocess.run([exe, "--list-langs", *_tessdata()], capture_output=True, text=True, timeout=10)
                 _OCR_OK = "eng" in (langs.stdout + langs.stderr).split()
             except (OSError, subprocess.SubprocessError):
                 _OCR_OK = False
@@ -219,9 +229,69 @@ def ocr_available() -> bool:
 
 
 def ocr_image(jpeg: bytes) -> str:
-    r = subprocess.run(["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6"], input=jpeg,
-                       capture_output=True, timeout=60)
+    r = subprocess.run(["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6", *_tessdata()], input=jpeg,
+                       capture_output=True, timeout=120, env={**os.environ, "OMP_THREAD_LIMIT": "1"})
     return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""
+
+
+def render_for_ocr(pdf_bytes: bytes, page_nos: list[int], edge: int) -> dict[int, bytes]:
+    """Grey, high-contrast PNG per page. One thread only: pdfium is not thread-safe."""
+    import pypdfium2 as pdfium
+    from PIL import ImageOps
+    out: dict[int, bytes] = {}
+    doc = pdfium.PdfDocument(pdf_bytes)
+    try:
+        for no in page_nos:
+            page = doc[no - 1]
+            img = page.render(scale=edge / max(*page.get_size(), 1)).to_pil().convert("L")
+            buf = io.BytesIO()
+            ImageOps.autocontrast(img, cutoff=1).save(buf, format="PNG")
+            out[no] = buf.getvalue()
+            page.close()
+    finally:
+        doc.close()
+    return out
+
+
+async def _ocr_pages(pdf_bytes: bytes, pages: list[_Page]) -> dict[int, str]:
+    """Reads scanned pages on this machine. Returns the second reading of each page (the first is the text)."""
+    sem, readings = asyncio.Semaphore(max(1, (os.cpu_count() or 2) - 2)), []
+    for edge in OCR_EDGES:
+        images = await asyncio.to_thread(render_for_ocr, pdf_bytes, [p.no for p in pages], edge)
+
+        async def one(no: int, images: dict[int, bytes] = images) -> tuple[int, str]:
+            async with sem:
+                return no, PAGE_STAMP_RE.sub("", await asyncio.to_thread(ocr_image, images[no])).strip()
+        readings.append(dict(await asyncio.gather(*(one(p.no) for p in pages))))
+    for p in pages:
+        txt = readings[0][p.no]
+        if sum(ch.isalnum() for ch in txt) >= settings.native_min_chars:
+            p.final_text, p.method, p.status, p.note = txt, "ocr", "ok", ""
+        else:
+            p.method, p.status, p.note = "ocr", "unreadable", "OCR found no text"
+    return readings[1]
+
+
+def _rows_by_rules(p: _Page, second_reading: str) -> list[TestResult]:
+    """Test rows of one page without AI: tables first, then text lines; the same row found twice counts once."""
+    from app.knowledge.kb_repository import get_kb
+    if p.method == "ocr":
+        rows = merge_ocr_passes(parse_text(p.final_text), parse_text(second_reading))
+    else:
+        rows = rule_based_parse(p.tables) + parse_text(p.final_text)
+    out, seen = [], set()
+    for row in rows:
+        key = (get_kb().code_for(row["test"]) or _squash(row["test"]), _squash(row["value"]))
+        if key in seen:
+            continue
+        seen.add(key)
+        ocr = p.method == "ocr"
+        try:
+            out.append(TestResult(**row, source_page=p.no, method="ocr" if ocr else "rules",
+                                  confidence=0.6 if ocr else 0.9, uncertain=ocr))
+        except ValueError:
+            continue
+    return out
 
 
 # ---------------------------------------------------------------- vision ---
@@ -347,7 +417,7 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
             p.method = "blank"
 
     visual = [p for p in active if p.kind == "visual"]
-    use_vision = settings.report_vision and settings.llm_enabled
+    use_vision = settings.report_vision and settings.llm_enabled and settings.pdf_to_llm
     if use_vision and len(visual) > settings.vision_max_pages:
         warnings.append(f"Only {settings.vision_max_pages} picture pages are read per report; "
                         f"{len(visual) - settings.vision_max_pages} were skipped.")
@@ -356,8 +426,10 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
         visual = visual[: settings.vision_max_pages]
 
     vision_rows: dict[int, list[dict]] = {}
+    second: dict[int, str] = {}
     if visual:
-        images = await asyncio.to_thread(render_pages, pdf_bytes, [p.no for p in visual], settings.vision_max_edge_px)
+        images = await asyncio.to_thread(render_pages, pdf_bytes, [p.no for p in visual],
+                                         settings.vision_max_edge_px) if use_vision else {}
         need_ocr: list[_Page] = []
         if use_vision:
             sem = asyncio.Semaphore(max(1, settings.vision_concurrency))
@@ -399,15 +471,10 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
             need_ocr = [p for p in visual if p.status == "failed"]
         else:
             need_ocr = visual
-            if not settings.llm_enabled or not settings.report_vision:
-                warnings.append("Picture pages need AI page reading (REPORT_VISION) or local OCR.")
+            if not ocr_available():
+                warnings.append("Scanned pages need local OCR (Tesseract with English data), which is not installed.")
         if need_ocr and ocr_available():
-            for p in need_ocr:
-                txt = PAGE_STAMP_RE.sub("", await asyncio.to_thread(ocr_image, images[p.no])).strip()
-                if sum(ch.isalnum() for ch in txt) >= settings.native_min_chars:
-                    p.final_text, p.method, p.status, p.note = txt, "ocr", "ok", ""
-                else:
-                    p.method, p.status, p.note = "ocr", "unreadable", "OCR found no text"
+            second = await _ocr_pages(pdf_bytes, need_ocr)
         for p in need_ocr:
             if p.method not in ("ocr", "vision"):
                 p.method, p.status = "none", ("failed" if p.status == "failed" else "unreadable")
@@ -426,7 +493,7 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
                 dropped += 1
     text_pages = [p for p in active if p.status == "ok" and p.method in ("native", "ocr") and p.final_text]
     structured_by_llm = False
-    if text_pages and settings.llm_enabled:
+    if text_pages and settings.llm_enabled and settings.pdf_to_llm:
         chunks = _chunks(text_pages, settings.extract_chunk_chars)
         results = await asyncio.gather(*(_structure_chunk(c, phone) for c in chunks), return_exceptions=True)
         by_no = {p.no: p for p in text_pages}
@@ -447,13 +514,9 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
                     tests.append(tr)
                 else:
                     dropped += 1
-    if text_pages and not structured_by_llm:  # no Claude (or it failed): tables only
+    if text_pages and not structured_by_llm:  # the normal way: rules on this machine, no page sent to the AI
         for p in text_pages:
-            for row in rule_based_parse(p.tables):
-                try:
-                    tests.append(TestResult(**row, source_page=p.no, method="rules", confidence=0.9))
-                except ValueError:
-                    dropped += 1
+            tests += _rows_by_rules(p, second.get(p.no, ""))
 
     seen: set[tuple] = set()
     unique: list[TestResult] = []
@@ -479,7 +542,7 @@ async def extract_report(pdf_bytes: bytes, *, phone: str | None = None,
         ex.warnings.append(f"{dropped} value(s) were left out because they could not be verified on their page.")
     if not unique:
         ex.status = "failed"
-    elif len(ok) == total:
+    elif len(ok) == total and not any(p.method == "ocr" for p in pages):  # OCR may have missed rows: say so
         ex.status = "completed"
     else:
         ex.status = "partially_completed"
@@ -521,6 +584,8 @@ async def process_report(report_id: str) -> None:
     try:
         ex, text = await extract_report(db.load_pdf(report_id) or b"", phone=rep["phone"], report_id=report_id)
         db.col("reports").update_one({"report_id": report_id}, {"$set": to_report_fields(ex, text)})
+        from app.rag.ingest import index_safely
+        await index_safely(report_id, force=True)
     except Exception as e:  # never leave a report stuck in "processing"
         log.exception("extraction report=%s crashed", report_id)
         db.col("reports").update_one({"report_id": report_id}, {"$set": {

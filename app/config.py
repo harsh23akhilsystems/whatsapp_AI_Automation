@@ -98,6 +98,15 @@ class Settings:
 
     lab_name: str = "My Smart Lab"
     # report reading (app/reports/pipeline.py)
+    database_url: str = ""                  # Postgres (app role). Empty = multi-report search off, MongoDB only
+    rag_hash_key: str = ""                  # HMAC key for phone hashes; never change it once reports are stored
+    embed_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    embed_dim: int = 384
+    embed_cache_dir: str = ""
+    rag_min_score: float = 0.45             # cosine below this = "nothing relevant found"
+    rag_context_tokens: int = 800           # rows + chunks + last messages sent to the AI
+    pdf_to_llm: bool = False                # True: pages go to Claude for reading (better on poor scans)
+    tessdata_dir: str = ""                  # Tesseract language files; data/tessdata is used if it exists
     report_vision: bool = True          # Claude reads picture-only pages
     report_ocr: str = "auto"            # auto: use local Tesseract (English) when vision is off/failed; off
     vision_model: str = ""              # "" = same as ANTHROPIC_MODEL
@@ -207,6 +216,16 @@ def load_settings() -> Settings:
         live_message_budget=_int("LIVE_MESSAGE_BUDGET", 5),
         live_allowed_numbers=allowed,
         lab_name=_env("LAB_NAME", "My Smart Lab"),
+        database_url=_env("DATABASE_URL", ""),
+        rag_hash_key=_env("RAG_HASH_KEY", ""),
+        embed_model=_env("EMBED_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"),
+        embed_dim=_int("EMBED_DIM", 384),
+        embed_cache_dir=_env("EMBED_CACHE_DIR", "") or str(BASE_DIR / "data" / "models"),
+        rag_min_score=float(_env("RAG_MIN_SCORE", "0.45")),
+        rag_context_tokens=_int("RAG_CONTEXT_TOKENS", 800),
+        pdf_to_llm=_bool("PDF_TO_LLM", False),
+        tessdata_dir=_env("TESSDATA_DIR", "") or (str(BASE_DIR / "data" / "tessdata")
+                                                   if (BASE_DIR / "data" / "tessdata").is_dir() else ""),
         report_vision=_env("REPORT_VISION", "true").lower() in ("1", "true", "yes", "on"),
         report_ocr=_env("REPORT_OCR", "auto").lower(),
         vision_model=_env("REPORT_VISION_MODEL", ""),

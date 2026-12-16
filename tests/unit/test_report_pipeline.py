@@ -88,7 +88,7 @@ class FakeReader:
 
 @pytest.fixture
 def ai_on(set_mode, monkeypatch):
-    set_mode("mock", ANTHROPIC_API_KEY="test-key")
+    set_mode("mock", ANTHROPIC_API_KEY="test-key", PDF_TO_LLM="true")  # the optional "AI reads the pages" mode
 
     async def no_sleep(_):
         return None
@@ -367,16 +367,18 @@ async def test_vision_retry_then_success(fake_llm, ai_on):
     assert ex.status == "completed" and len(ex.tests) == 3
 
 
-async def test_vision_down_is_an_honest_failure(fake_llm, ai_on, caplog):
+async def test_vision_down_is_an_honest_failure(fake_llm, ai_on, set_mode, caplog):
+    set_mode("mock", REPORT_OCR="off")
     fake_llm.responder = FakeReader(fail_always=True)
     ex, _ = await read(build_pdf([{"kind": "image", "lines": ["x"]}] * 4))
     assert ex.status == "failed" and ex.failed_pages == [1, 2, 3, 4] and ex.tests == []
 
 
-async def test_no_ai_key_picture_pages_fail_honestly(fake_llm):
+async def test_no_ocr_picture_pages_fail_honestly(fake_llm, set_mode):
+    set_mode("mock", REPORT_OCR="off")
     ex, _ = await read(build_pdf([{"kind": "image", "lines": ["x"]}] * 2))
     assert ex.status == "failed" and ex.unreadable_pages == [1, 2] and not fake_llm.calls
-    assert any("REPORT_VISION" in w for w in ex.warnings)
+    assert any("OCR" in w for w in ex.warnings)
 
 
 async def test_ocr_fallback_marks_values_uncertain(fake_llm, ai_on, monkeypatch):
