@@ -218,3 +218,7 @@ Different questions sharing one keyword got the same reply ("2 min summary" / "2
 - `PDF_TO_LLM=false`: report pages never reach the AI. Low-quality scans are read less completely by local OCR than by
   Claude; doubtful values are dropped, not guessed.
 - Measured on questions not used for tuning: 39 of 43 correct, 16 of 16 comments found (`evals/multi_report.py`).
+
+## Patients can only read (2026-12-16)
+Deleting from the chat was removed at the owner's request. A deletion request gets a fixed reply pointing to the lab; only the lab's
+technical team can run `app.privacy.erase.erase`. STOP/START (message consent) still works.

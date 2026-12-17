@@ -4,10 +4,12 @@ from __future__ import annotations
 import time
 
 import httpx
+import pytest
 from cryptography.fernet import Fernet
 
 from app import db, flow
 from app.ai.answer import answer_message
+from app.config import settings
 from app.privacy import crypto, links
 from app.privacy.erase import erase
 from tests.conftest import seed_report
@@ -128,30 +130,28 @@ async def test_dob_verification_when_lab_sends_dob(client, fake_llm, monkeypatch
 
 # ------------------------------------------------------------- DPDP erasure ---
 
-async def test_delete_my_data_asks_then_erases_only_this_number(client, fake_llm):
+@pytest.mark.parametrize("text,tap", [("please delete my data", ""), ("mera data delete karo", ""), ("मेरी जानकारी हटाएं", ""),
+                                      ("Yes, delete", "erase:yes")])  # a button from an older chat
+async def test_patients_can_only_read(client, fake_llm, text, tap):
+    seed_report(PH, "lipid_report.pdf", report_id="R-E", with_pdf=True)
+    before = db.col("reports").find_one({"report_id": "R-E"})
+    out = await say(client, text, **({"type": "interactive", "reply_id": tap} if tap else {}))
+    assert settings.lab_name in out[0]["text"] and [b["id"] for b in out[0]["ui"]["buttons"]] == ["talk_lab"]
+    after = db.col("reports").find_one({"report_id": "R-E"})
+    assert (after["pdf"], after["structured"], after.get("erased_at")) == (before["pdf"], before["structured"], None)
+    assert db.col("messages").count_documents({"phone": PH}) > 0
+    assert (db.col("patients").find_one({"_id": PH}).get("consent") or {}).get("status") != "out"
+
+
+def test_lab_deletion_touches_only_this_number():
     seed_report(PH, "lipid_report.pdf", report_id="R-E", with_pdf=True)
     seed_report(OTHER, "lipid_report.pdf", report_id="R-KEEP", with_pdf=True)
-    await say(client, "hi")
-    out = await say(client, "please delete my data")
-    assert [b["id"] for b in out[0]["ui"]["buttons"]] == ["erase:yes", "erase:no"]
-    assert db.col("messages").count_documents({"phone": PH}) > 0  # nothing deleted before confirmation
-    out = await say(client, "Yes, delete", type="interactive", reply_id="erase:yes")
-    assert "have been deleted" in out[0]["text"]
-    assert db.col("messages").count_documents({"phone": PH}) == 0
+    erase(PH)
     rep = db.col("reports").find_one({"report_id": "R-E"})
-    assert rep["erased_at"] and "pdf" not in rep and "raw_text" not in rep and "structured" not in rep
-    assert db.col("patients").find_one({"_id": PH})["consent"]["status"] == "out"
-    assert db.col("reports").find_one({"report_id": "R-KEEP"})["pdf"]  # another number: untouched
+    assert rep["erased_at"] and "pdf" not in rep and "structured" not in rep
+    assert db.col("reports").find_one({"report_id": "R-KEEP"})["pdf"]
     entry = db.col("audit_log").find_one({"action": "data_erased"})
-    assert entry["phone"] is None and entry["details"]["phone_hash"]
-
-
-async def test_erase_no_keeps_everything(client, fake_llm):
-    seed_report(PH, "lipid_report.pdf", report_id="R-E")
-    await say(client, "mera data delete karo")
-    out = await say(client, "No", type="interactive", reply_id="erase:no")
-    assert "nothing has been deleted" in out[0]["text"].lower() or "kuch bhi delete nahi" in out[0]["text"]
-    assert db.col("reports").find_one({"report_id": "R-E"}).get("structured")
+    assert entry["phone"] is None and entry["details"]["phone_hash"] and entry["actor"] == "staff"
 
 
 def test_erased_report_is_never_used():

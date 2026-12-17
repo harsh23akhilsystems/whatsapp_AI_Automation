@@ -1,5 +1,6 @@
-"""DPDP: "delete my data" and "who has seen my data".
+"""DPDP: deletion requests handled by the lab, and "who has seen my data".
 
+Patients can only read their data in the chat: a request to delete gets a fixed reply that points to the lab.
 Erasure removes what THIS WhatsApp service holds about the number: chat messages, the copies of reports
 (PDF, text, values), stored replies, alert texts and usage rows. It keeps only a suppression record
 (consent = out, so nothing is sent again) and an audit entry with a hashed number. The lab's own medical
@@ -29,19 +30,18 @@ def phone_hash(phone: str) -> str:
     return hashlib.sha256(f"{settings.link_secret}|{phone}".encode()).hexdigest()[:16]
 
 
-def confirm_prompt(lang: str) -> tuple[str, list[tuple[str, str]]]:
-    return (_t(lang, f"Do you want me to delete your chat and the report copies {settings.lab_name}'s WhatsApp "
-                     "assistant holds for this number? This can't be undone, and you won't get reports on WhatsApp "
-                     "after this.",
-               "क्या आप चाहते हैं कि इस नंबर की चैट और WhatsApp सहायक के पास रखी रिपोर्ट की कॉपी हटा दी जाएँ? यह वापस नहीं होगा, "
-               "और इसके बाद WhatsApp पर रिपोर्ट नहीं आएँगी।",
-               "Kya aap chahte hain ki is number ki chat aur WhatsApp assistant ke paas rakhi report copies delete kar "
-               "di jaayein? Ye wapas nahi hoga, aur iske baad WhatsApp par reports nahi aayengi."),
-            [("erase:yes", _t(lang, "Yes, delete", "हाँ, हटाएँ", "Haan, delete")),
-             ("erase:no", _t(lang, "No, keep it", "नहीं", "Nahi"))])
+def read_only_reply(lang: str) -> str:
+    """Patients can only read: nothing in the chat deletes or changes data."""
+    return _t(lang, "In this chat you can only read your reports. I can't delete or change any data here. For a request about "
+                    f"your data, please contact {settings.lab_name}.",
+              "इस चैट में आप अपनी रिपोर्ट सिर्फ़ देख सकते हैं। मैं यहाँ कोई डेटा हटा या बदल नहीं सकता। अपने डेटा से जुड़े अनुरोध के लिए "
+              f"कृपया {settings.lab_name} से संपर्क करें।",
+              "Is chat mein aap apni reports sirf dekh sakte hain. Main yahan koi data delete ya change nahi kar sakta. Apne data "
+              f"se judi request ke liye {settings.lab_name} se contact kijiye.")
 
 
-def erase(phone: str, actor: str = "patient") -> dict:
+def erase(phone: str, actor: str = "staff") -> dict:
+    """For the lab only, after checking who is asking (docs/incident_runbook.md). Nothing in the chat calls this."""
     now = db.utcnow()
     from app.rag import store
     if store.enabled():
@@ -64,21 +64,6 @@ def erase(phone: str, actor: str = "patient") -> dict:
     db.col("audit_log").update_many({"phone": phone}, {"$set": {"phone": None, "phone_hash": phone_hash(phone)}})
     audit.log("data_erased", actor=actor, details={"phone_hash": phone_hash(phone), **counts})
     return counts
-
-
-def erased_reply(lang: str) -> str:
-    return _t(lang, "Done. Your chat and the report copies held by this WhatsApp assistant have been deleted, and we "
-                    f"won't message you again. {settings.lab_name}'s own medical record of your tests is kept by the "
-                    "lab as the law requires; please contact the lab if you have questions about it.",
-              "हो गया। इस WhatsApp सहायक के पास रखी आपकी चैट और रिपोर्ट की कॉपी हटा दी गई हैं, और अब हम आपको मैसेज नहीं करेंगे। "
-              f"आपके टेस्ट का मेडिकल रिकॉर्ड {settings.lab_name} कानून के अनुसार रखती है; उसके बारे में लैब से संपर्क करें।",
-              "Ho gaya. Is WhatsApp assistant ke paas rakhi aapki chat aur report copies delete kar di gayi hain, aur ab "
-              f"hum aapko message nahi karenge. Aapke tests ka medical record {settings.lab_name} kanoon ke hisaab se "
-              "rakhti hai; uske baare mein lab se contact kijiye.")
-
-
-def kept_reply(lang: str) -> str:
-    return _t(lang, "Okay, nothing has been deleted.", "ठीक है, कुछ भी नहीं हटाया गया।", "Theek hai, kuch bhi delete nahi hua.")
 
 
 def access_summary(phone: str, lang: str, days: int = 180) -> str:

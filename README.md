@@ -305,7 +305,7 @@ Trends reach back only as far as `DATA_RETENTION_DAYS` keeps reports.
   pregnancy range wording, review queue (5% random + every critical / emergency / medicine / 👎 reply), number guard,
   medicine guard, diagnosis guard, pathologist sign-off check.
 - **Privacy / DPDP** (`app/privacy/`): consent with STOP/START, family numbers ("whose report?"), optional identity
-  check, "delete my data", "who has seen my data", staff access audit, PDFs encrypted at rest, signed expiring links,
+  check, read-only chat (deletion requests go to the lab), "who has seen my data", staff access audit, PDFs encrypted at rest, signed expiring links,
   rate limit. New collection `audit_log`.
 - **Staff dashboard** at `/admin`: inbox, take over / return to bot, alerts and call-backs, deliveries, review, quality.
 - **Evals in CI**: `pytest tests/evals` (363 questions + 46 red-team cases, fake AI, free); results in

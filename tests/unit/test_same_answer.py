@@ -98,9 +98,9 @@ async def test_the_small_model_cannot_override_safety(fake_llm, text):
 
 async def test_delete_and_doctor_address_requests_with_typos(fake_llm):
     ans = await ask("i want you to delte my records")
-    assert ans.intent in ("erase", "erase_request") and ans.buttons[0][0] == "erase:yes"
+    assert ans.intent in ("erase", "erase_request") and ans.buttons[0][0] == "talk_lab"
     fake_llm.router = lambda m: {"intent": "erase_request", "tests": []}
     ans = await ask("plz wipe evrything u hold")
-    assert ans.intent == "erase_request" and ans.buttons[0][0] == "erase:yes"
-    assert db.col("reports").count_documents({"phone": PH})  # only asks, deletes nothing
+    assert ans.intent == "erase_request" and ans.buttons[0][0] == "talk_lab"
+    assert db.col("reports").count_documents({"phone": PH})  # nothing is deleted
     assert (await ask("send doctors adress")).intent == "doctor_contact"

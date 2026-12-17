@@ -419,16 +419,9 @@ async def _picked_person(phone: str, rid: str, everyone: list[dict], lang: str, 
 async def _privacy(phone: str, text: str, iid: str, lang: str, reports: list[dict],
                    must_pick: bool) -> Answer | None:
     """DPDP requests, family numbers and the optional identity check (after safety, before any report data)."""
-    if iid in ("erase:yes", "erase:no"):
-        if iid == "erase:no":
-            return _finalize(phone, Answer(erase.kept_reply(lang), language=lang, events=["erase_cancelled"]))
-        await asyncio.to_thread(erase.erase, phone)
-        return Answer(erase.erased_reply(lang), language=lang, events=["data_erased"], intent="erase",
-                      parts=[erase.erased_reply(lang)])
-    if erase.ERASE_RE.search(text):
-        body, buttons = erase.confirm_prompt(lang)
-        return _finalize(phone, Answer(body, language=lang, buttons=buttons, events=["erase_requested"],
-                                       intent="erase"))
+    if iid.startswith("erase:") or erase.ERASE_RE.search(text):  # patients can only read (old "Yes, delete" buttons too)
+        return _finalize(phone, Answer(erase.read_only_reply(lang), language=lang, buttons=[R.btn(lang, "talk_lab")],
+                                       events=["erase_refused"], intent="erase"))
     if erase.ACCESS_RE.search(text):
         return _finalize(phone, Answer(await asyncio.to_thread(erase.access_summary, phone, lang), language=lang,
                                        events=["access_log"], intent="access_log"))

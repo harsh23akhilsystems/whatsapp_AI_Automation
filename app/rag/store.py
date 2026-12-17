@@ -89,7 +89,7 @@ def upsert_patient(phone: str, person_key: str, name: str | None, age: float | N
 
 
 def erase_phone(phone: str) -> int:
-    """DPDP "delete my data": patients go, and everything under them by cascade."""
+    """Deletion done by the lab: patients go, and everything under them by cascade."""
     with session(phone) as c:
         return c.execute("DELETE FROM patients WHERE phone_hash = %s", (phone_hash(phone),)).rowcount
 

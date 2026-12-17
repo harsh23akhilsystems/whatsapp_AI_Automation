@@ -181,8 +181,6 @@ async def deliver(phone: str, ans, text: str, after_ready: bool = False) -> None
         out = R.Out(part, ans.buttons if last else [], ans.list_button if last else "",
                     ans.sections if last else [])
         res = await flow.send_out(phone, out)
-        if "data_erased" in ans.events:  # nothing about this number is stored again
-            continue
         if last:
             _queue_review(phone, ans, res.outbox_id)
         memory.save_message(phone, "out", part, meta={

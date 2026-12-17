@@ -68,7 +68,7 @@ async def test_half_written_report_is_never_visible(client, rag, monkeypatch):
         assert c.execute("SELECT count(*) FROM reports").fetchone()[0] == 0
 
 
-async def test_delete_my_data_empties_every_table_for_that_patient_only(client, rag):
+async def test_lab_deletion_empties_every_table_for_that_patient_only(client, rag):
     await _both(client)
     await asyncio.to_thread(erase, ASHA)
     with rag() as c:

@@ -53,8 +53,8 @@ to watch the inbox.
 4. Write down timeline and actions.
 
 ## 9. "Delete my data" requests
-Handled by the bot (patient confirms with a button). The lab's own medical record is not deleted by the bot. Requests
-by phone/e-mail: use the same function (`app.privacy.erase.erase(phone, actor="staff")`) after verifying identity.
+The chat is read only: the bot deletes nothing and sends the patient to the lab. After verifying identity, the lab's
+technical team runs `app.privacy.erase.erase(phone, actor="staff")`. The lab's own medical record is not touched.
 
 ## 10. Rollback
 Deploy the previous image/commit. MongoDB changes in phase 3 are additive (new fields, `audit_log`): no migration to
